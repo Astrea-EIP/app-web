@@ -10,6 +10,9 @@ import {
   CONSENT_REQUIRED_MESSAGE,
   MODEL_REQUIRED_MESSAGE,
   REMOTE_SAVE_FAILED_MESSAGE,
+  REMOTE_WITHDRAWAL_FAILED_MESSAGE,
+  WITHDRAWAL_DONE_MESSAGE,
+  WITHDRAWAL_SESSION_EXPIRED_MESSAGE,
   SESSION_EXPIRED_MESSAGE,
   WIDTH_MESSAGE,
   parseWidth,
@@ -462,6 +465,115 @@ describe('Profile', () => {
       for (const bad of ['', 'abc', '0', '-1', '2,1', '0,6,5']) {
         expect(parseWidth(bad)).toBeNull();
       }
+    });
+  });
+
+  describe('consent withdrawal', () => {
+    const url = `${environment.apiUrl}/v0/users/me/profile`;
+    const saved = () => TestBed.inject(MobilityProfileService).save({ profile: 'stroller' }, true);
+
+    function signedIn(): HttpTestingController {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          { provide: Router, useValue: { navigate } },
+        ],
+      });
+      saved();
+      TestBed.inject(SessionService).start('user-token');
+      return TestBed.inject(HttpTestingController);
+    }
+
+    async function withdraw(): Promise<void> {
+      await click('Retirer mon accord');
+      await click('Confirmer la suppression');
+    }
+
+    it('is not offered while no profile is saved', async () => {
+      await create();
+      await acceptConsent();
+
+      expect(root.querySelector('.withdrawal')).toBeNull();
+    });
+
+    it('asks for a confirmation and keeps the profile when cancelled', async () => {
+      saved();
+      await create();
+
+      await click('Retirer mon accord');
+      await click('Annuler');
+
+      expect(TestBed.inject(MobilityProfileService).profile()).not.toBeNull();
+      expect(button('Retirer mon accord')).toBeDefined();
+    });
+
+    it('deletes the local profile and asks for consent again', async () => {
+      saved();
+      await create();
+
+      await withdraw();
+
+      expect(TestBed.inject(MobilityProfileService).profile()).toBeNull();
+      expect(sessionStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+      expect(root.querySelector<HTMLInputElement>('.consent__input')!.checked).toBe(false);
+      expect(text()).toContain(WITHDRAWAL_DONE_MESSAGE);
+    });
+
+    it('confirms the deletion only once the account has accepted it', async () => {
+      const http = signedIn();
+      await create();
+      // Chargements déclenchés à la connexion, sans réponse utile pour ce test.
+      http.match(() => true);
+
+      await withdraw();
+      expect(text()).not.toContain(WITHDRAWAL_DONE_MESSAGE);
+      http
+        .expectOne((r) => r.method === 'DELETE' && r.url === url)
+        .flush(null, { status: 204, statusText: 'No Content' });
+      await settle();
+
+      expect(text()).toContain(WITHDRAWAL_DONE_MESSAGE);
+    });
+
+    it('says the account still holds the profile and allows a retry', async () => {
+      const http = signedIn();
+      await create();
+      http.match(() => true);
+
+      await withdraw();
+      http
+        .expectOne((r) => r.method === 'DELETE' && r.url === url)
+        .flush(null, { status: 500, statusText: 'Server Error' });
+      await settle();
+
+      expect(text()).toContain(REMOTE_WITHDRAWAL_FAILED_MESSAGE);
+      expect(text()).not.toContain(WITHDRAWAL_DONE_MESSAGE);
+
+      await click('Réessayer la suppression');
+      http
+        .expectOne((r) => r.method === 'DELETE' && r.url === url)
+        .flush(null, { status: 204, statusText: 'No Content' });
+      await settle();
+
+      expect(text()).toContain(WITHDRAWAL_DONE_MESSAGE);
+    });
+
+    it('asks to sign in again when the session has expired', async () => {
+      const http = signedIn();
+      await create();
+      http.match(() => true);
+
+      await withdraw();
+      http
+        .expectOne((r) => r.method === 'DELETE' && r.url === url)
+        .flush(null, { status: 401, statusText: 'Unauthorized' });
+      await settle();
+
+      expect(text()).toContain(WITHDRAWAL_SESSION_EXPIRED_MESSAGE);
+      await click('Me reconnecter');
+      expect(navigate).toHaveBeenCalledWith(['/auth']);
     });
   });
 });

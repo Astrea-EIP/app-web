@@ -102,6 +102,11 @@ h1:focus-visible {
   flex: none;
 }
 
+.withdrawal {
+  padding-top: var(--spacing-32);
+  border-top: 1px solid var(--color-border);
+}
+
 .consent {
   display: flex;
   flex-direction: column;

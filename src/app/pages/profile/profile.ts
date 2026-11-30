@@ -74,10 +74,15 @@ const CATEGORY_LABELS: Readonly<Record<string, string>> = {
 };
 /** Valeur du sélecteur pour « Autre modèle » : l'utilisateur saisit le modèle et la largeur lui-même. */
 export const MANUAL_MODEL = 'manual';
+export const WITHDRAWAL_DONE_MESSAGE = 'Votre accord est retiré et votre profil est supprimé.';
+export const REMOTE_WITHDRAWAL_FAILED_MESSAGE =
+  'Votre profil est supprimé de cet appareil, mais pas encore de votre compte. Réessayez.';
+export const WITHDRAWAL_SESSION_EXPIRED_MESSAGE =
+  'Votre session a expiré. Reconnectez-vous pour supprimer aussi le profil de votre compte.';
 export const CONSENT_REQUIRED_MESSAGE =
   'Cochez la case pour accepter et continuer, ou choisissez « Continuer sans profil ».';
 
-/** Page « Profil de mobilité » : consentement, formulaire dépendant du profil, récapitulatif, enregistrement. */
+/** Page « Profil de mobilité » : consentement, formulaire dépendant du profil, récapitulatif, enregistrement, retrait de l'accord. */
 @Component({
   imports: [ReactiveFormsModule, Alert, Button, TextField, OptionCardGroup, SettingRow],
   selector: 'app-profile',
@@ -124,6 +129,7 @@ export class Profile {
   ];
   protected readonly modelMaxLength = WHEELCHAIR_MODEL_MAX_LENGTH;
   protected readonly sessionExpiredMessage = SESSION_EXPIRED_MESSAGE;
+  protected readonly withdrawalSessionExpiredMessage = WITHDRAWAL_SESSION_EXPIRED_MESSAGE;
 
   readonly consent = new FormControl(false, {
     nonNullable: true,
@@ -153,6 +159,13 @@ export class Profile {
   /** Message quand l'enregistrement sur le compte échoue alors que le profil est bien gardé en local. */
   readonly remoteError = signal<string | null>(null);
   readonly saving = signal(false);
+
+  /** Un profil est enregistré (donc l'accord donné) : on peut le retirer. */
+  protected readonly hasSavedProfile = computed(() => this.service.profile() !== null);
+  readonly confirmingWithdrawal = signal(false);
+  readonly withdrawing = signal(false);
+  readonly withdrawalDone = signal<string | null>(null);
+  readonly withdrawalError = signal<string | null>(null);
 
   /** Choix du sélecteur : '' (aucun), identifiant du catalogue, ou MANUAL_MODEL. */
   readonly modelChoice = signal('');
@@ -323,6 +336,8 @@ export class Profile {
       this.focusAfterRender('.consent__input');
       return;
     }
+    this.withdrawalDone.set(null);
+    this.withdrawalError.set(null);
     this.goTo('form');
   }
 
@@ -381,6 +396,54 @@ export class Profile {
       this.saving.set(false);
       this.saveFailed.set(true);
     }
+  }
+
+  protected askWithdrawal(): void {
+    this.confirmingWithdrawal.set(true);
+    this.focusAfterRender('.withdrawal__confirm');
+  }
+
+  protected cancelWithdrawal(): void {
+    this.confirmingWithdrawal.set(false);
+    this.focusAfterRender('.withdrawal__ask');
+  }
+
+  /** Retrait de l'accord : le profil est supprimé et la page revient à la demande de consentement. */
+  protected withdraw(): void {
+    if (this.withdrawing()) {
+      return;
+    }
+    this.withdrawing.set(true);
+    this.withdrawalError.set(null);
+    this.service.clear().subscribe({
+      next: () => {
+        this.withdrawing.set(false);
+        this.withdrawalDone.set(WITHDRAWAL_DONE_MESSAGE);
+      },
+      error: (error: unknown) => {
+        this.withdrawing.set(false);
+        const expired = (error as { kind?: string } | null)?.kind === 'unauthorized';
+        this.withdrawalError.set(
+          expired ? WITHDRAWAL_SESSION_EXPIRED_MESSAGE : REMOTE_WITHDRAWAL_FAILED_MESSAGE,
+        );
+      },
+    });
+    this.resetToConsent();
+  }
+
+  /** Efface de l'écran tout ce qui venait du profil retiré. */
+  private resetToConsent(): void {
+    this.confirmingWithdrawal.set(false);
+    this.consent.reset();
+    this.form.reset();
+    this.widthText.reset();
+    this.modelChoice.set('');
+    this.draft.set(null);
+    this.submitted.set(false);
+    this.consentAttempted.set(false);
+    this.saveFailed.set(false);
+    this.remoteError.set(null);
+    this.goTo('consent');
   }
 
   protected signIn(): void {

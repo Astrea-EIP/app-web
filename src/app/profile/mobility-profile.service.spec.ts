@@ -80,7 +80,7 @@ describe('MobilityProfileService', () => {
   it('clear removes the profile', () => {
     const service = TestBed.inject(MobilityProfileService);
     service.save({ profile: 'stroller' }, true);
-    service.clear();
+    service.clear().subscribe();
     expect(service.profile()).toBeNull();
     expect(sessionStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
   });
@@ -197,7 +197,7 @@ describe('MobilityProfileService with an account', () => {
 
   it('asks the API to delete the profile on clear', async () => {
     const service = await connect(stored);
-    service.clear();
+    service.clear().subscribe();
     const del = http.expectOne(PROFILE_URL);
     expect(del.request.method).toBe('DELETE');
     del.flush(null, { status: 204, statusText: 'No Content' });

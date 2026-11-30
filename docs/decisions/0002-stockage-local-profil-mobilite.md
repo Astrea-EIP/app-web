@@ -34,3 +34,4 @@ Le profil révèle potentiellement un handicap : c'est une donnée de santé (RG
   - Valeurs par défaut prudentes : escaliers non montés et pas d'accompagnement supposé.
 - Quand l'API existera, une implémentation HTTP du port la remplacera sans modifier la page ni le service ; le consentement et le format d'enregistrement devront alors être alignés avec le back.
 - Retrait du consentement (écran Réglages, hors ticket) : appeler `MobilityProfileService.clear()`.
+  - Mise à jour du 30 novembre : l'écran Réglages n'existant pas sur le web, le retrait se fait en attendant sur la page « Profil » (bouton « Retirer mon accord », puis confirmation). Il n'y a pas de maquette de ce bloc : à valider, ou à déplacer dans Réglages quand l'écran existera.

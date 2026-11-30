@@ -91,17 +91,19 @@ export class MobilityProfileService {
       );
   }
 
-  /** Supprime le profil (retrait du consentement), en local puis dans api-back si un compte est connecté. */
-  clear(): void {
+  /**
+   * Supprime le profil (retrait du consentement) : en local tout de suite, puis dans api-back si un
+   * compte est connecté. Il faut s'abonner pour que la suppression distante parte. L'erreur de l'API
+   * (ApiError) est transmise à l'appelant ; un 401 ferme la session.
+   */
+  clear(): Observable<void> {
     this.store.clear();
     this.current.set(null);
     const token = this.session.accessToken();
-    if (token) {
-      this.http
-        .clear(token)
-        .pipe(catchError((error: unknown) => this.failRemote(error)))
-        .subscribe({ error: () => undefined });
+    if (!token) {
+      return of(undefined);
     }
+    return this.http.clear(token).pipe(catchError((error: unknown) => this.failRemote(error)));
   }
 
   /** Charge le profil du compte (et le catalogue pour en afficher les libellés). 404 : pas encore de profil. */
