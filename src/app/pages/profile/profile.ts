@@ -253,13 +253,24 @@ export class Profile {
       }
     });
 
-    // Profil déjà enregistré (avec son consentement) : on le recharge directement dans le formulaire.
-    const stored = this.service.profile();
-    if (stored) {
-      this.consent.setValue(true);
-      this.restore(toFormValue(stored));
-      this.step.set('form');
+    // Profil enregistré (avec son consentement) : on le recharge directement dans le formulaire. Celui
+    // du compte peut arriver après l'ouverture de la page, le temps que l'API réponde.
+    effect(() => {
+      const stored = this.service.profile();
+      if (stored) {
+        untracked(() => this.showSaved(stored));
+      }
+    });
+  }
+
+  /** Affiche le profil enregistré, sauf si l'utilisateur a déjà commencé à saisir ou à valider. */
+  private showSaved(data: MobilityProfileData): void {
+    if (this.draft() || this.form.dirty || this.widthText.dirty) {
+      return;
     }
+    this.consent.setValue(true);
+    this.restore(toFormValue(data));
+    this.step.set('form');
   }
 
   private restore(value: MobilityProfileFormValue): void {
@@ -300,6 +311,7 @@ export class Profile {
       }
     }
     wheelchairModel.markAsTouched();
+    wheelchairModel.markAsDirty();
   }
 
   /** Le modèle de fauteuil n'est obligatoire que pour les profils fauteuil. */
