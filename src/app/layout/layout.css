@@ -11,9 +11,15 @@
 
 .app-nav {
   display: flex;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
   padding: 0.5rem 1rem;
   border-bottom: 1px solid #e0e0e0;
+}
+
+/* 24 px de haut au minimum (WCAG 2.5.8), y compris quand les liens passent sur deux lignes. */
+.app-nav a {
+  padding-block: 0.25rem;
 }
 
 .app-nav a.active {
