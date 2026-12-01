@@ -487,7 +487,7 @@ describe('Profile', () => {
     }
 
     async function withdraw(): Promise<void> {
-      await click('Retirer mon accord');
+      await click('Retirer mon consentement');
       await click('Confirmer la suppression');
     }
 
@@ -502,11 +502,11 @@ describe('Profile', () => {
       saved();
       await create();
 
-      await click('Retirer mon accord');
+      await click('Retirer mon consentement');
       await click('Annuler');
 
       expect(TestBed.inject(MobilityProfileService).profile()).not.toBeNull();
-      expect(button('Retirer mon accord')).toBeDefined();
+      expect(button('Retirer mon consentement')).toBeDefined();
     });
 
     it('deletes the local profile and asks for consent again', async () => {
@@ -558,6 +558,40 @@ describe('Profile', () => {
       await settle();
 
       expect(text()).toContain(WITHDRAWAL_DONE_MESSAGE);
+    });
+
+    it('does not announce success for an account profile once signed out', async () => {
+      const http = signedIn();
+      await create();
+      http.match(() => true);
+      TestBed.inject(MobilityProfileService).saveAndSync({ profile: 'stroller' }, true).subscribe();
+      http
+        .expectOne((r) => r.method === 'PUT' && r.url === url)
+        .flush({ mobility_profile: 0, app_profile: 'stroller', consent_given_at: 'x' });
+      TestBed.inject(SessionService).end();
+      await settle();
+
+      await withdraw();
+
+      expect(text()).not.toContain(WITHDRAWAL_DONE_MESSAGE);
+      expect(text()).toContain(WITHDRAWAL_SESSION_EXPIRED_MESSAGE);
+    });
+
+    it('still offers the retry when the page is opened again', async () => {
+      const http = signedIn();
+      await create();
+      http.match(() => true);
+      await withdraw();
+      http
+        .expectOne((r) => r.method === 'DELETE' && r.url === url)
+        .flush(null, { status: 500, statusText: 'Server Error' });
+      fixture.destroy();
+
+      await create();
+      await settle();
+
+      expect(text()).toContain(REMOTE_WITHDRAWAL_FAILED_MESSAGE);
+      expect(button('Réessayer la suppression')).toBeDefined();
     });
 
     it('asks to sign in again when the session has expired', async () => {

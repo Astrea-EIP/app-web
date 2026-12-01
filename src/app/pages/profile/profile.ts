@@ -74,7 +74,8 @@ const CATEGORY_LABELS: Readonly<Record<string, string>> = {
 };
 /** Valeur du sélecteur pour « Autre modèle » : l'utilisateur saisit le modèle et la largeur lui-même. */
 export const MANUAL_MODEL = 'manual';
-export const WITHDRAWAL_DONE_MESSAGE = 'Votre accord est retiré et votre profil est supprimé.';
+export const WITHDRAWAL_DONE_MESSAGE =
+  'Votre consentement est retiré et votre profil est supprimé.';
 export const REMOTE_WITHDRAWAL_FAILED_MESSAGE =
   'Votre profil est supprimé de cet appareil, mais pas encore de votre compte. Réessayez.';
 export const WITHDRAWAL_SESSION_EXPIRED_MESSAGE =
@@ -82,7 +83,7 @@ export const WITHDRAWAL_SESSION_EXPIRED_MESSAGE =
 export const CONSENT_REQUIRED_MESSAGE =
   'Cochez la case pour accepter et continuer, ou choisissez « Continuer sans profil ».';
 
-/** Page « Profil de mobilité » : consentement, formulaire dépendant du profil, récapitulatif, enregistrement, retrait de l'accord. */
+/** Page « Profil de mobilité » : consentement, formulaire dépendant du profil, récapitulatif, enregistrement, retrait du consentement. */
 @Component({
   imports: [ReactiveFormsModule, Alert, Button, TextField, OptionCardGroup, SettingRow],
   selector: 'app-profile',
@@ -160,12 +161,19 @@ export class Profile {
   readonly remoteError = signal<string | null>(null);
   readonly saving = signal(false);
 
-  /** Un profil est enregistré (donc l'accord donné) : on peut le retirer. */
+  /** Un profil est enregistré (donc le consentement donné) : on peut le retirer. */
   protected readonly hasSavedProfile = computed(() => this.service.profile() !== null);
   readonly confirmingWithdrawal = signal(false);
   readonly withdrawing = signal(false);
   readonly withdrawalDone = signal<string | null>(null);
   readonly withdrawalError = signal<string | null>(null);
+  /** Un retrait resté inachevé est rappelé, même après avoir quitté puis rouvert la page. */
+  private readonly unfinishedWithdrawal = effect(() => {
+    const failure = this.service.deletionFailure();
+    if (failure) {
+      untracked(() => this.withdrawalError.set(withdrawalErrorMessage(failure)));
+    }
+  });
 
   /** Choix du sélecteur : '' (aucun), identifiant du catalogue, ou MANUAL_MODEL. */
   readonly modelChoice = signal('');
@@ -408,7 +416,7 @@ export class Profile {
     this.focusAfterRender('.withdrawal__ask');
   }
 
-  /** Retrait de l'accord : le profil est supprimé et la page revient à la demande de consentement. */
+  /** Retrait du consentement : le profil est supprimé et la page revient à la demande de consentement. */
   protected withdraw(): void {
     if (this.withdrawing()) {
       return;
@@ -422,10 +430,7 @@ export class Profile {
       },
       error: (error: unknown) => {
         this.withdrawing.set(false);
-        const expired = (error as { kind?: string } | null)?.kind === 'unauthorized';
-        this.withdrawalError.set(
-          expired ? WITHDRAWAL_SESSION_EXPIRED_MESSAGE : REMOTE_WITHDRAWAL_FAILED_MESSAGE,
-        );
+        this.withdrawalError.set(withdrawalErrorMessage((error as { kind?: string } | null)?.kind));
       },
     });
     this.resetToConsent();
@@ -461,6 +466,12 @@ export class Profile {
       injector: this.injector,
     });
   }
+}
+
+function withdrawalErrorMessage(kind: string | undefined): string {
+  return kind === 'unauthorized'
+    ? WITHDRAWAL_SESSION_EXPIRED_MESSAGE
+    : REMOTE_WITHDRAWAL_FAILED_MESSAGE;
 }
 
 /** Largeur en mètres saisie par l'utilisateur ('0,65' ou '0.65') ; null si absente ou hors des bornes de l'API. */

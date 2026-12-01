@@ -57,7 +57,7 @@
           </span>
           <span>
             J’accepte qu’Astrea utilise mon profil de mobilité pour calculer mes itinéraires. Je
-            peux retirer mon accord à tout moment sur cette page.
+            peux retirer mon consentement à tout moment sur cette page.
           </span>
         </label>
         @if (consentError(); as message) {
@@ -271,9 +271,9 @@
 
       @if (hasSavedProfile()) {
         <section class="section withdrawal" aria-labelledby="section-withdrawal">
-          <h2 id="section-withdrawal">Votre accord</h2>
+          <h2 id="section-withdrawal">Votre consentement</h2>
           <p class="section__intro" id="withdrawal-explanation">
-            Retirer votre accord supprime votre profil de mobilité. Votre compte est conservé.
+            Retirer votre consentement supprime votre profil de mobilité. Votre compte est conservé.
           </p>
           @if (confirmingWithdrawal()) {
             <div class="actions">
@@ -299,7 +299,7 @@
                 variant="secondary"
                 (click)="askWithdrawal()"
               >
-                Retirer mon accord
+                Retirer mon consentement
               </button>
             </div>
           }
