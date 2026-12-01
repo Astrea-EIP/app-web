@@ -350,7 +350,6 @@ describe('Profile', () => {
       async function answerWithSavedProfile(): Promise<void> {
         http.expectOne(`${BASE}/v0/users/me/profile`).flush(SAVED);
         await settle();
-        // La section fauteuil s'affiche : le catalogue déjà chargé n'est pas redemandé.
       }
 
       it('shows it on the first visit, consent already given', async () => {
@@ -361,6 +360,22 @@ describe('Profile', () => {
           'Fauteuil manuel',
         );
         expect(select().value).toBe('invacare-action-kuschall');
+      });
+
+      it('moves the focus to the heading when it replaces the focused consent screen', async () => {
+        await openBeforeProfile();
+        root.querySelector<HTMLInputElement>('.consent__input')!.focus();
+        await answerWithSavedProfile();
+        expect(document.activeElement).toBe(root.querySelector('h1'));
+      });
+
+      it('leaves the focus alone when it was outside the page', async () => {
+        await openBeforeProfile();
+        const outside = document.body.appendChild(document.createElement('button'));
+        outside.focus();
+        await answerWithSavedProfile();
+        expect(document.activeElement).toBe(outside);
+        outside.remove();
       });
 
       it('does not overwrite what the user has already entered', async () => {

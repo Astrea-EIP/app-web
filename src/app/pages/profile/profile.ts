@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   Injector,
   afterNextRender,
   computed,
@@ -91,6 +92,7 @@ export class Profile {
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly profileOptions: readonly OptionCardDefinition[] = PROFILE_OPTIONS.map(
     (option) => ({
@@ -268,9 +270,15 @@ export class Profile {
     if (this.draft() || this.form.dirty || this.widthText.dirty) {
       return;
     }
+    // L'écran de consentement va disparaître : s'il portait le focus, on le reporte sur le titre.
+    const losesFocus =
+      this.step() === 'consent' && this.host.nativeElement.contains(document.activeElement);
     this.consent.setValue(true);
     this.restore(toFormValue(data));
     this.step.set('form');
+    if (losesFocus) {
+      this.focusAfterRender('h1');
+    }
   }
 
   private restore(value: MobilityProfileFormValue): void {
@@ -406,7 +414,7 @@ export class Profile {
 
   /** Déplace le focus après le rendu pour que le lecteur d'écran annonce le nouvel écran ou l'erreur. */
   private focusAfterRender(selector: string): void {
-    afterNextRender(() => document.querySelector<HTMLElement>(`app-profile ${selector}`)?.focus(), {
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
       injector: this.injector,
     });
   }
