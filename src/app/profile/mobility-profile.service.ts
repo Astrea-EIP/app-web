@@ -2,7 +2,7 @@ import { Injectable, computed, effect, inject, signal, untracked } from '@angula
 import { Observable, catchError, map, of, switchMap, tap, throwError } from 'rxjs';
 
 import { SessionService } from '../auth/session.service';
-import type { ApiError } from '../core/http/api-error';
+import { ApiError, ApiErrorKind, createApiError } from '../core/http/api-error';
 import { MobilityProfileHttp } from './mobility-profile.http';
 import {
   MobilityProfileCode,
@@ -28,6 +28,14 @@ export class MobilityProfileService {
   private readonly http = inject(MobilityProfileHttp);
   private readonly catalogue = inject(WheelchairCatalogue);
   private readonly current = signal<StoredMobilityProfile | null>(null);
+  private readonly failedDeletion = signal<ApiErrorKind | null>(null);
+  /** Un retrait a été demandé sans que l'API ait confirmé la suppression sur le compte. */
+  private accountCopyLeft = false;
+  /** Nombre de retraits : une réponse demandée avant le dernier retrait est ignorée. */
+  private withdrawals = 0;
+
+  /** Pourquoi le dernier retrait n'a pas abouti sur le compte, ou null. */
+  readonly deletionFailure = this.failedDeletion.asReadonly();
 
   /** Profil enregistré, ou null. */
   readonly profile = computed<MobilityProfileData | null>(() => this.current()?.data ?? null);
@@ -66,9 +74,12 @@ export class MobilityProfileService {
       version: 1,
       consentGivenAt: this.current()?.consentGivenAt ?? new Date().toISOString(),
       data,
+      ...(this.current()?.onAccount || this.accountCopyLeft ? { onAccount: true } : {}),
     };
     this.store.save(record);
     this.current.set(record);
+    this.accountCopyLeft = false;
+    this.failedDeletion.set(null);
   }
 
   /**
@@ -82,30 +93,60 @@ export class MobilityProfileService {
     if (!token) {
       return of(undefined);
     }
+    const withdrawals = this.withdrawals;
     return this.http
       .save(data, token, (id) => this.catalogue.label(id))
       .pipe(
-        tap((record) => this.current.set(record)),
+        tap((record) => {
+          if (withdrawals === this.withdrawals) {
+            this.keepAccountRecord(record);
+          }
+        }),
         map(() => undefined),
         catchError((error: unknown) => this.failRemote(error)),
       );
   }
 
-  /** Supprime le profil (retrait du consentement), en local puis dans api-back si un compte est connecté. */
-  clear(): void {
+  /**
+   * Supprime le profil (retrait du consentement) : en local tout de suite, puis dans api-back si un
+   * compte est connecté. Il faut s'abonner pour que la suppression distante parte. L'erreur de l'API
+   * (ApiError) est transmise à l'appelant ; un 401 ferme la session. Sans session, un profil
+   * présent sur le compte donne la même erreur : le retrait n'est pas terminé.
+   */
+  clear(): Observable<void> {
+    const onAccount = this.accountCopyLeft || this.current()?.onAccount === true;
+    const withdrawals = ++this.withdrawals;
     this.store.clear();
     this.current.set(null);
+    this.failedDeletion.set(null);
     const token = this.session.accessToken();
-    if (token) {
-      this.http
-        .clear(token)
-        .pipe(catchError((error: unknown) => this.failRemote(error)))
-        .subscribe({ error: () => undefined });
+    if (!token) {
+      if (!onAccount) {
+        return of(undefined);
+      }
+      this.accountCopyLeft = true;
+      this.failedDeletion.set('unauthorized');
+      return throwError(() => createApiError(401, null));
     }
+    this.accountCopyLeft = true;
+    return this.http.clear(token).pipe(
+      tap(() => {
+        if (withdrawals === this.withdrawals) {
+          this.accountCopyLeft = false;
+        }
+      }),
+      catchError((error: unknown) => {
+        if (withdrawals === this.withdrawals) {
+          this.failedDeletion.set((error as ApiError).kind);
+        }
+        return this.failRemote(error);
+      }),
+    );
   }
 
   /** Charge le profil du compte (et le catalogue pour en afficher les libellés). 404 : pas encore de profil. */
   private loadRemote(token: string): void {
+    const withdrawals = this.withdrawals;
     this.catalogue
       .ensureLoaded()
       .pipe(
@@ -114,13 +155,28 @@ export class MobilityProfileService {
       )
       .subscribe({
         next: (record) => {
+          if (withdrawals !== this.withdrawals) {
+            return;
+          }
           if (record) {
-            this.current.set(record);
-            this.persistLocally(record);
+            this.keepAccountRecord(record);
+          } else {
+            // Le compte n'a pas de profil : aucun retrait ne reste à terminer.
+            this.accountCopyLeft = false;
+            this.failedDeletion.set(null);
           }
         },
         error: () => undefined,
       });
+  }
+
+  /** Profil confirmé par l'API : il devient le profil courant, avec une copie locale. */
+  private keepAccountRecord(record: StoredMobilityProfile): void {
+    const kept: StoredMobilityProfile = { ...record, onAccount: true };
+    this.current.set(kept);
+    this.accountCopyLeft = false;
+    this.failedDeletion.set(null);
+    this.persistLocally(kept);
   }
 
   private persistLocally(record: StoredMobilityProfile): void {

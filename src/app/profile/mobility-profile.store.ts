@@ -7,6 +7,8 @@ export interface StoredMobilityProfile {
   /** Horodatage ISO du consentement donné avant l'enregistrement. */
   consentGivenAt: string;
   data: MobilityProfileData;
+  /** Une copie existe sur le compte : la retirer demande d'être connecté. */
+  onAccount?: boolean;
 }
 
 /**

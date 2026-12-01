@@ -9,6 +9,31 @@
         </p>
       </header>
 
+      @if (withdrawalDone(); as message) {
+        <app-alert tone="info" title="Profil supprimé">{{ message }}</app-alert>
+      }
+
+      @if (withdrawalError(); as message) {
+        <app-alert tone="error" title="Suppression incomplète">{{ message }}</app-alert>
+        <div class="actions">
+          @if (message === withdrawalSessionExpiredMessage) {
+            <button appButton type="button" variant="secondary" (click)="signIn()">
+              Me reconnecter
+            </button>
+          } @else {
+            <button
+              appButton
+              type="button"
+              variant="secondary"
+              [disabled]="withdrawing()"
+              (click)="withdraw()"
+            >
+              Réessayer la suppression
+            </button>
+          }
+        </div>
+      }
+
       <div class="consent">
         <label class="consent__label">
           <input
@@ -32,7 +57,7 @@
           </span>
           <span>
             J’accepte qu’Astrea utilise mon profil de mobilité pour calculer mes itinéraires. Je
-            peux retirer mon accord à tout moment dans Réglages.
+            peux retirer mon consentement à tout moment sur cette page.
           </span>
         </label>
         @if (consentError(); as message) {
@@ -243,14 +268,51 @@
 
         <button appButton type="submit">Enregistrer mon profil</button>
       </form>
+
+      @if (hasSavedProfile()) {
+        <section class="section withdrawal" aria-labelledby="section-withdrawal">
+          <h2 id="section-withdrawal">Votre consentement</h2>
+          <p class="section__intro" id="withdrawal-explanation">
+            Retirer votre consentement supprime votre profil de mobilité. Votre compte est conservé.
+          </p>
+          @if (confirmingWithdrawal()) {
+            <div class="actions">
+              <button
+                appButton
+                class="withdrawal__confirm"
+                type="button"
+                aria-describedby="withdrawal-explanation"
+                (click)="withdraw()"
+              >
+                Confirmer la suppression
+              </button>
+              <button appButton type="button" variant="secondary" (click)="cancelWithdrawal()">
+                Annuler
+              </button>
+            </div>
+          } @else {
+            <div class="actions">
+              <button
+                appButton
+                class="withdrawal__ask"
+                type="button"
+                variant="secondary"
+                (click)="askWithdrawal()"
+              >
+                Retirer mon consentement
+              </button>
+            </div>
+          }
+        </section>
+      }
     }
 
     @case ('recap') {
       <header class="card__header">
         <h1 tabindex="-1">Récapitulatif de votre profil</h1>
         <p>
-          Vérifiez vos paramètres avant de finaliser. Vous pourrez les modifier à tout moment dans
-          Réglages.
+          Vérifiez vos paramètres avant de finaliser. Vous pourrez les modifier à tout moment sur la
+          page « Profil ».
         </p>
       </header>
 
