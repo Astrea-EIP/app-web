@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   Injector,
   afterNextRender,
   computed,
@@ -91,6 +92,7 @@ export class Profile {
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly profileOptions: readonly OptionCardDefinition[] = PROFILE_OPTIONS.map(
     (option) => ({
@@ -253,12 +255,29 @@ export class Profile {
       }
     });
 
-    // Profil déjà enregistré (avec son consentement) : on le recharge directement dans le formulaire.
-    const stored = this.service.profile();
-    if (stored) {
-      this.consent.setValue(true);
-      this.restore(toFormValue(stored));
-      this.step.set('form');
+    // Profil enregistré (avec son consentement) : on le recharge directement dans le formulaire. Celui
+    // du compte peut arriver après l'ouverture de la page, le temps que l'API réponde.
+    effect(() => {
+      const stored = this.service.profile();
+      if (stored) {
+        untracked(() => this.showSaved(stored));
+      }
+    });
+  }
+
+  /** Affiche le profil enregistré, sauf si l'utilisateur a déjà commencé à saisir ou à valider. */
+  private showSaved(data: MobilityProfileData): void {
+    if (this.draft() || this.form.dirty || this.widthText.dirty) {
+      return;
+    }
+    // L'écran de consentement va disparaître : s'il portait le focus, on le reporte sur le titre.
+    const losesFocus =
+      this.step() === 'consent' && this.host.nativeElement.contains(document.activeElement);
+    this.consent.setValue(true);
+    this.restore(toFormValue(data));
+    this.step.set('form');
+    if (losesFocus) {
+      this.focusAfterRender('h1');
     }
   }
 
@@ -300,6 +319,7 @@ export class Profile {
       }
     }
     wheelchairModel.markAsTouched();
+    wheelchairModel.markAsDirty();
   }
 
   /** Le modèle de fauteuil n'est obligatoire que pour les profils fauteuil. */
@@ -394,7 +414,7 @@ export class Profile {
 
   /** Déplace le focus après le rendu pour que le lecteur d'écran annonce le nouvel écran ou l'erreur. */
   private focusAfterRender(selector: string): void {
-    afterNextRender(() => document.querySelector<HTMLElement>(`app-profile ${selector}`)?.focus(), {
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
       injector: this.injector,
     });
   }

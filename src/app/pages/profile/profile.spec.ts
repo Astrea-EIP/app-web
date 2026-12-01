@@ -322,6 +322,73 @@ describe('Profile', () => {
 
     afterEach(() => http.verify());
 
+    describe('saved account profile arriving after the page is open', () => {
+      const SAVED = {
+        consent: true,
+        mobility_profile: 1,
+        app_profile: 'manual-wheelchair',
+        wheelchair_model_id: 'invacare-action-kuschall',
+        wheelchair_width: 0.7,
+        physical_strength: 1,
+        is_accompanied: false,
+        consent_given_at: '2026-11-23T10:00:00.000Z',
+        updated_at: '2026-11-23T10:00:00.000Z',
+      };
+
+      /** Ouvre la page avec un compte connecté, sans encore répondre à la demande de profil. */
+      async function openBeforeProfile(): Promise<void> {
+        TestBed.configureTestingModule({
+          providers: [provideHttpClient(), provideHttpClientTesting()],
+        });
+        http = TestBed.inject(HttpTestingController);
+        TestBed.inject(SessionService).start('jeton');
+        await create();
+        http.expectOne(`${BASE}/v0/wheelchairs`).flush(CATALOGUE);
+        await settle();
+      }
+
+      async function answerWithSavedProfile(): Promise<void> {
+        http.expectOne(`${BASE}/v0/users/me/profile`).flush(SAVED);
+        await settle();
+      }
+
+      it('shows it on the first visit, consent already given', async () => {
+        await openBeforeProfile();
+        await answerWithSavedProfile();
+        expect(root.querySelector('.consent__input')).toBeNull();
+        expect(root.querySelector('.profile-group .card--selected')!.textContent).toContain(
+          'Fauteuil manuel',
+        );
+        expect(select().value).toBe('invacare-action-kuschall');
+      });
+
+      it('moves the focus to the heading when it replaces the focused consent screen', async () => {
+        await openBeforeProfile();
+        root.querySelector<HTMLInputElement>('.consent__input')!.focus();
+        await answerWithSavedProfile();
+        expect(document.activeElement).toBe(root.querySelector('h1'));
+      });
+
+      it('leaves the focus alone when it was outside the page', async () => {
+        await openBeforeProfile();
+        const outside = document.body.appendChild(document.createElement('button'));
+        outside.focus();
+        await answerWithSavedProfile();
+        expect(document.activeElement).toBe(outside);
+        outside.remove();
+      });
+
+      it('does not overwrite what the user has already entered', async () => {
+        await openBeforeProfile();
+        await acceptConsent();
+        await choose('Piéton');
+        await answerWithSavedProfile();
+        expect(root.querySelector('.profile-group .card--selected')!.textContent).toContain(
+          'Piéton',
+        );
+      });
+    });
+
     it('offers the catalogue models and a manual option', async () => {
       await connect();
       await acceptConsent();
