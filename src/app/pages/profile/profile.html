@@ -9,6 +9,31 @@
         </p>
       </header>
 
+      @if (withdrawalDone(); as message) {
+        <app-alert tone="info" title="Profil supprimé">{{ message }}</app-alert>
+      }
+
+      @if (withdrawalError(); as message) {
+        <app-alert tone="error" title="Suppression incomplète">{{ message }}</app-alert>
+        <div class="actions">
+          @if (message === withdrawalSessionExpiredMessage) {
+            <button appButton type="button" variant="secondary" (click)="signIn()">
+              Me reconnecter
+            </button>
+          } @else {
+            <button
+              appButton
+              type="button"
+              variant="secondary"
+              [disabled]="withdrawing()"
+              (click)="withdraw()"
+            >
+              Réessayer la suppression
+            </button>
+          }
+        </div>
+      }
+
       <div class="consent">
         <label class="consent__label">
           <input
@@ -32,7 +57,7 @@
           </span>
           <span>
             J’accepte qu’Astrea utilise mon profil de mobilité pour calculer mes itinéraires. Je
-            peux retirer mon accord à tout moment dans Réglages.
+            peux retirer mon consentement à tout moment sur cette page.
           </span>
         </label>
         @if (consentError(); as message) {
@@ -99,17 +124,85 @@
         @if (showWheelchair()) {
           <section class="section" aria-labelledby="section-wheelchair">
             <h2 id="section-wheelchair">Votre fauteuil</h2>
-            <app-text-field
-              class="model-field"
-              label="Modèle de fauteuil"
-              formControlName="wheelchairModel"
-              placeholder="Choisir un modèle"
-              [required]="true"
-              [error]="modelError()"
-            />
-            <p class="section__intro">
-              Largeur utilisée pour calculer l’itinéraire : {{ widthLabel }}
-            </p>
+            @if (catalogue.available()) {
+              <div class="select-field">
+                <label class="select-field__label" for="model-select">
+                  Modèle de fauteuil <span aria-hidden="true">*</span>
+                </label>
+                <select
+                  class="select-field__input"
+                  id="model-select"
+                  [class.select-field__input--error]="!manualEntry() && modelError()"
+                  [attr.aria-invalid]="!manualEntry() && modelError() ? 'true' : null"
+                  [attr.aria-describedby]="!manualEntry() && modelError() ? 'model-error' : null"
+                  (change)="chooseModel($any($event.target).value)"
+                >
+                  <option value="" [selected]="modelChoice() === ''">Choisir un modèle</option>
+                  @for (group of catalogueGroups(); track group.id) {
+                    <optgroup [label]="group.label">
+                      @for (model of group.models; track model.id) {
+                        <option [value]="model.id" [selected]="modelChoice() === model.id">
+                          {{ model.label }}
+                        </option>
+                      }
+                    </optgroup>
+                  }
+                  <option value="manual" [selected]="modelChoice() === 'manual'">
+                    Autre modèle (saisie manuelle)
+                  </option>
+                </select>
+                @if (!manualEntry() && modelError(); as message) {
+                  <p class="error" id="model-error">
+                    <svg
+                      viewBox="0 0 16 16"
+                      width="16"
+                      height="16"
+                      aria-hidden="true"
+                      focusable="false"
+                    >
+                      <circle
+                        cx="8"
+                        cy="8"
+                        r="7"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                      />
+                      <path
+                        d="M8 4.5v4.5M8 11v.01"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linecap="round"
+                      />
+                    </svg>
+                    <span>{{ message }}</span>
+                  </p>
+                }
+              </div>
+            }
+            @if (manualEntry()) {
+              <app-text-field
+                class="model-field"
+                [label]="catalogue.available() ? 'Nom du modèle' : 'Modèle de fauteuil'"
+                formControlName="wheelchairModel"
+                [placeholder]="catalogue.available() ? 'Marque et gamme' : 'Choisir un modèle'"
+                [required]="true"
+                [error]="modelError()"
+              />
+              <app-text-field
+                class="width-field"
+                label="Largeur du fauteuil (en mètres)"
+                [formControl]="widthText"
+                placeholder="0,70"
+                hint="Mesurez la largeur totale, roues comprises. Elle sert à écarter les passages trop étroits."
+                [required]="true"
+                [error]="widthError()"
+              />
+            } @else {
+              <p class="section__intro">
+                Largeur utilisée pour calculer l’itinéraire : {{ widthLabel() }}
+              </p>
+            }
             <p class="field-label" id="strength-label">Force physique</p>
             <app-option-card-group
               formControlName="strength"
@@ -175,14 +268,51 @@
 
         <button appButton type="submit">Enregistrer mon profil</button>
       </form>
+
+      @if (hasSavedProfile()) {
+        <section class="section withdrawal" aria-labelledby="section-withdrawal">
+          <h2 id="section-withdrawal">Votre consentement</h2>
+          <p class="section__intro" id="withdrawal-explanation">
+            Retirer votre consentement supprime votre profil de mobilité. Votre compte est conservé.
+          </p>
+          @if (confirmingWithdrawal()) {
+            <div class="actions">
+              <button
+                appButton
+                class="withdrawal__confirm"
+                type="button"
+                aria-describedby="withdrawal-explanation"
+                (click)="withdraw()"
+              >
+                Confirmer la suppression
+              </button>
+              <button appButton type="button" variant="secondary" (click)="cancelWithdrawal()">
+                Annuler
+              </button>
+            </div>
+          } @else {
+            <div class="actions">
+              <button
+                appButton
+                class="withdrawal__ask"
+                type="button"
+                variant="secondary"
+                (click)="askWithdrawal()"
+              >
+                Retirer mon consentement
+              </button>
+            </div>
+          }
+        </section>
+      }
     }
 
     @case ('recap') {
       <header class="card__header">
         <h1 tabindex="-1">Récapitulatif de votre profil</h1>
         <p>
-          Vérifiez vos paramètres avant de finaliser. Vous pourrez les modifier à tout moment dans
-          Réglages.
+          Vérifiez vos paramètres avant de finaliser. Vous pourrez les modifier à tout moment sur la
+          page « Profil ».
         </p>
       </header>
 
@@ -204,8 +334,21 @@
         </app-alert>
       }
 
+      @if (remoteError(); as message) {
+        <app-alert tone="error" title="Profil non enregistré sur votre compte">
+          {{ message }}
+        </app-alert>
+      }
+
       <div class="actions">
-        <button appButton type="button" (click)="confirm()">Valider mon profil</button>
+        <button appButton type="button" [disabled]="saving()" (click)="confirm()">
+          Valider mon profil
+        </button>
+        @if (remoteError() === sessionExpiredMessage) {
+          <button appButton type="button" variant="secondary" (click)="signIn()">
+            Me reconnecter
+          </button>
+        }
         <button appButton type="button" variant="secondary" (click)="backToForm()">Retour</button>
       </div>
     }
