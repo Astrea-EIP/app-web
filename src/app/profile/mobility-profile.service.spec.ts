@@ -288,4 +288,32 @@ describe('MobilityProfileService with an account', () => {
     del.flush(null, { status: 204, statusText: 'No Content' });
     expect(service.profile()).toBeNull();
   });
+
+  it('forgets the local profile on sign-out without deleting it from the account', async () => {
+    const service = await connect(stored);
+    TestBed.inject(SessionService).end();
+    service.forgetLocal();
+    expect(service.profile()).toBeNull();
+    expect(sessionStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+    expect(service.deletionFailure()).toBeNull();
+    http.expectNone(PROFILE_URL);
+  });
+
+  it('ignores an account profile that arrives after the sign-out', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    http = TestBed.inject(HttpTestingController);
+    const service = TestBed.inject(MobilityProfileService);
+    TestBed.inject(SessionService).start('jeton');
+    TestBed.tick();
+    http.expectOne(`${BASE}/v0/wheelchairs`).flush({ categories: [] });
+    await Promise.resolve();
+    const late = http.expectOne(PROFILE_URL);
+    TestBed.inject(SessionService).end();
+    service.forgetLocal();
+    late.flush(stored);
+    expect(service.profile()).toBeNull();
+    expect(sessionStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+  });
 });
