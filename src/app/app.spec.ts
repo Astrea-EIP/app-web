@@ -23,6 +23,6 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toContain('Astrea');
+    expect(compiled.querySelector('header .brand')?.textContent).toContain('Astrea');
   });
 });
