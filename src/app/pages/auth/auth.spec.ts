@@ -256,8 +256,6 @@ describe('Auth', () => {
       fillLogin();
       submit();
       const input = field('Mot de passe');
-      expect(root.textContent).toContain('Votre mot de passe est toujours saisi');
-      expect(input.getAttribute('aria-describedby')).toBeTruthy();
       input.setSelectionRange(2, 2);
       input.focus();
       expect([input.selectionStart, input.selectionEnd]).toEqual([0, 'secret'.length]);
@@ -269,7 +267,6 @@ describe('Auth', () => {
       submit();
       const input = field('Mot de passe');
       type(input, 'nouveau');
-      expect(root.textContent).not.toContain('Votre mot de passe est toujours saisi');
       field('Adresse e-mail').focus();
       input.setSelectionRange(2, 2);
       input.focus();

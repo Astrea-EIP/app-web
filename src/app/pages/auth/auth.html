@@ -59,11 +59,6 @@
             label="Mot de passe"
             type="password"
             autocomplete="current-password"
-            [hint]="
-              passwordKept()
-                ? 'Votre mot de passe est toujours saisi. Il sera sélectionné en entier quand vous reviendrez dans ce champ : tapez-le à nouveau pour le remplacer.'
-                : ''
-            "
             [required]="true"
             [error]="error(loginForm, 'password')"
             formControlName="password"
