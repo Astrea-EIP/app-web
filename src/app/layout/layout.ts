@@ -82,8 +82,18 @@ export class Layout {
     return user ? initialsOf(user.name) : '';
   });
   protected readonly menuOpen = signal(false);
+  /** Sur la page de connexion, le lien « Se connecter » de l'en-tête ferait doublon. */
+  protected readonly onAuthPage = signal(false);
 
   constructor() {
+    this.router.events
+      .pipe(
+        filter((event) => event instanceof NavigationEnd),
+        takeUntilDestroyed(inject(DestroyRef)),
+      )
+      .subscribe((event) => {
+        this.onAuthPage.set(event.urlAfterRedirects.split(/[?#]/)[0] === '/auth');
+      });
     // Après chaque changement de page (pas au premier affichage), le focus va sur le titre de la
     // page : le lecteur d'écran annonce où l'on est arrivé, et la navigation au clavier repart du haut.
     this.router.events

@@ -78,6 +78,15 @@ describe('Layout', () => {
     expect($('.account__button')).toBeNull();
   });
 
+  it('ne répète pas « Se connecter » dans l’en-tête de la page de connexion', async () => {
+    await TestBed.inject(Router).navigateByUrl('/auth');
+    await fixture.whenStable();
+    expect($('.account__sign-in')).toBeNull();
+    await TestBed.inject(Router).navigateByUrl('/profile');
+    await fixture.whenStable();
+    expect($('.account__sign-in')).toBeTruthy();
+  });
+
   it('affiche le compte connecté avec son nom et ses initiales', async () => {
     await signIn();
     expect($('.account__sign-in')).toBeNull();
@@ -123,7 +132,9 @@ describe('Layout', () => {
     expect(clear).not.toHaveBeenCalled();
     http.expectNone((req) => req.method === 'DELETE');
     expect(TestBed.inject(Router).url).toBe('/auth');
-    expect($('.account__sign-in')).toBeTruthy();
+    expect($('.account__button')).toBeNull();
+    // Sur la page de connexion, le lien « Se connecter » de l'en-tête ferait doublon.
+    expect($('.account__sign-in')).toBeNull();
   });
 
   it('place le focus sur le titre de la page après une navigation', async () => {
