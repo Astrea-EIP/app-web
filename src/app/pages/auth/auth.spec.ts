@@ -5,7 +5,7 @@ import { AccountError, AccountSession } from '../../auth/account.models';
 import { AccountService, UnavailableAccountService } from '../../auth/account.service';
 import { SessionService } from '../../auth/session.service';
 import { FormControl } from '@angular/forms';
-import { Auth, birthDateValidator } from './auth';
+import { Auth, PASSWORD_MAX_LENGTH, birthDateValidator } from './auth';
 
 describe('Auth', () => {
   let fixture: ComponentFixture<Auth>;
@@ -279,6 +279,27 @@ describe('Auth', () => {
       submit();
       expect(document.activeElement).toBe(input);
       expect([input.selectionStart, input.selectionEnd]).toEqual([0, 'secret'.length]);
+    });
+
+    it('forgets a click outside the fields before a keyboard focus', () => {
+      account.login.mockReturnValue(throwError(() => new AccountError('invalid-credentials')));
+      fillLogin();
+      submit();
+      const form = $('form');
+      form.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      form.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+      const input = field('Mot de passe');
+      input.focus();
+      const mouseup = new MouseEvent('mouseup', { bubbles: true, cancelable: true });
+      input.dispatchEvent(mouseup);
+      expect(mouseup.defaultPrevented).toBe(false);
+    });
+
+    it('lists the password rule with the real maximum length', () => {
+      switchTo('Créer un compte');
+      expect(root.textContent).toContain(
+        `8 à ${PASSWORD_MAX_LENGTH} caractères, avec au moins une lettre et un chiffre.`,
+      );
     });
 
     it('stops selecting the password once it has been retyped', () => {

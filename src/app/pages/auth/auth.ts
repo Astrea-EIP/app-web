@@ -94,6 +94,7 @@ export class Auth {
   /** Après un échec de connexion, le mot de passe reste saisi mais sera sélectionné en entier au retour dans le champ. */
   readonly passwordKept = signal(false);
   private pointerDown = false;
+  protected readonly passwordHint = `8 à ${PASSWORD_MAX_LENGTH} caractères, avec au moins une lettre et un chiffre.`;
 
   readonly loginForm = new FormGroup({
     email: new FormControl('', {
@@ -269,6 +270,11 @@ export class Auth {
 
   protected onPointerDown(): void {
     this.pointerDown = true;
+  }
+
+  /** Un clic qui n'a donné le focus à aucun champ ne doit pas compter pour le focus suivant. */
+  protected onPointerUp(): void {
+    this.pointerDown = false;
   }
 
   /**
