@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { TRIP_HISTORY_STORAGE, TripHistoryService } from '../../history/trip-history.service';
 import {
   ITINERARY_SERVICE,
   ItineraryError,
@@ -23,12 +24,18 @@ describe('TripEntry', () => {
   async function setup(
     impl: (request: ItineraryRequest) => Promise<ItineraryResult> = () =>
       Promise.resolve({ points: POINTS }),
+    before: () => void = () => {},
   ) {
     compute = vi.fn(impl);
     await TestBed.configureTestingModule({
       imports: [TripEntry],
-      providers: [provideRouter([]), { provide: ITINERARY_SERVICE, useValue: { compute } }],
+      providers: [
+        provideRouter([]),
+        { provide: ITINERARY_SERVICE, useValue: { compute } },
+        { provide: TRIP_HISTORY_STORAGE, useValue: null },
+      ],
     }).compileComponents();
+    before();
     fixture = TestBed.createComponent(TripEntry);
     el = fixture.nativeElement;
     await fixture.whenStable();
@@ -287,6 +294,66 @@ describe('TripEntry', () => {
     await submit();
     expect(el.textContent).toContain('Un problème est survenu');
     expect(el.querySelector('.trip__details')).toBeNull();
+  });
+
+  describe('trip history (#18)', () => {
+    const recent = () => [...el.querySelectorAll<HTMLButtonElement>('.recent__button')];
+
+    it('records a computed trip and offers it under the form', async () => {
+      await setup();
+      expect(el.querySelector('.recent')).toBeNull();
+      await fill(' Mairie ', 'Gare');
+      await submit();
+      fixture.detectChanges();
+      expect(TestBed.inject(TripHistoryService).entries()[0]).toMatchObject({
+        origin: 'Mairie',
+        destination: 'Gare',
+      });
+      expect(recent()).toHaveLength(1);
+      expect(recent()[0].textContent!.replace(/\s+/g, ' ').trim()).toBe(
+        'Relancer le trajet de Mairie → à Gare',
+      );
+      expect(el.querySelector('a[href="/history"]')?.textContent).toContain('Voir tout');
+    });
+
+    it('does not record a trip that found nothing', async () => {
+      await setup(() => Promise.resolve({ points: [] }));
+      await fill('A', 'B');
+      await submit();
+      expect(TestBed.inject(TripHistoryService).entries()).toEqual([]);
+    });
+
+    it('does not record a trip that failed', async () => {
+      await setup(() => Promise.reject(new ItineraryError('unprocessable')));
+      await fill('A', 'B');
+      await submit();
+      expect(TestBed.inject(TripHistoryService).entries()).toEqual([]);
+    });
+
+    it('relaunches a recent trip in one click', async () => {
+      await setup(undefined, () =>
+        TestBed.inject(TripHistoryService).record('Maison', 'Médiathèque'),
+      );
+      fixture.detectChanges();
+      recent()[0].click();
+      await fixture.whenStable();
+      expect(compute).toHaveBeenCalledWith({ origin: 'Maison', destination: 'Médiathèque' });
+      expect(inputs()[0].value).toBe('Maison');
+      expect(inputs()[1].value).toBe('Médiathèque');
+    });
+
+    it('computes the trip asked from the history page as soon as it opens', async () => {
+      await setup(undefined, () =>
+        TestBed.inject(TripHistoryService).requestRelaunch({
+          origin: 'Mairie',
+          destination: 'Gare',
+          searchedAt: '2026-12-09T10:00:00Z',
+        }),
+      );
+      fixture.detectChanges();
+      expect(compute).toHaveBeenCalledWith({ origin: 'Mairie', destination: 'Gare' });
+      expect(el.textContent).toContain('Itinéraire calculé');
+    });
   });
 });
 

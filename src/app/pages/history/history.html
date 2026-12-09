@@ -1,0 +1,51 @@
+<section class="history" aria-labelledby="history-title">
+  <h1 id="history-title" class="history__title">Historique</h1>
+  <p class="history__lead">
+    Vos derniers trajets calculés sur cet appareil. Relancez-en un en un clic, avec votre profil de
+    mobilité actuel.
+  </p>
+
+  @if (entries().length > 0) {
+    <ul class="history__list">
+      @for (entry of entries(); track entry.origin + '→' + entry.destination) {
+        <li class="history__item">
+          <div class="history__trip">
+            <p class="history__route">
+              <span class="history__sr">De </span>{{ entry.origin
+              }}<span aria-hidden="true"> → </span><span class="history__sr"> à </span
+              >{{ entry.destination }}
+            </p>
+            <p class="history__date">
+              Dernière recherche : {{ formatSearchedAt(entry.searchedAt) }}
+            </p>
+          </div>
+          <div class="history__actions">
+            <button appButton type="button" (click)="relaunch(entry)">
+              Relancer<span class="history__sr">
+                le trajet de {{ entry.origin }} à {{ entry.destination }}</span
+              >
+            </button>
+            <button appButton type="button" variant="secondary" (click)="remove(entry)">
+              Retirer<span class="history__sr">
+                le trajet de {{ entry.origin }} à {{ entry.destination }}</span
+              >
+            </button>
+          </div>
+        </li>
+      }
+    </ul>
+    <p class="history__note">
+      L’historique reste dans ce navigateur : il n’est envoyé nulle part. Effacez-le si vous
+      utilisez un appareil partagé.
+    </p>
+    <button class="history__clear" type="button" (click)="clear()">Effacer l’historique</button>
+  } @else {
+    <div class="history__empty">
+      <p class="history__empty-title">Aucun trajet pour l’instant</p>
+      <p>Les trajets que vous calculez apparaîtront ici.</p>
+      <a appButton routerLink="/trip-entry">Calculer un itinéraire</a>
+    </div>
+  }
+
+  <div class="history__sr" aria-live="polite">{{ status() }}</div>
+</section>

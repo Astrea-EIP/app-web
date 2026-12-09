@@ -22,6 +22,8 @@ import {
   ItineraryErrorKind,
   ItineraryPoint,
 } from '../../itinerary/itinerary.service';
+import { RecentTrips } from '../../history/recent-trips/recent-trips';
+import { TripHistoryEntry, TripHistoryService } from '../../history/trip-history.service';
 import { formatWidth, PROFILE_OPTIONS } from '../../profile/mobility-profile.models';
 import { MobilityProfileService } from '../../profile/mobility-profile.service';
 import { Alert } from '../../shared/alert/alert';
@@ -78,7 +80,7 @@ export function notBlank(control: AbstractControl<string>): ValidationErrors | n
 }
 
 @Component({
-  imports: [ReactiveFormsModule, RouterLink, TextField, Button, Alert],
+  imports: [ReactiveFormsModule, RouterLink, TextField, Button, Alert, RecentTrips],
   selector: 'app-trip-entry',
   styleUrl: './trip-entry.css',
   templateUrl: './trip-entry.html',
@@ -88,6 +90,10 @@ export class TripEntry {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly mobilityProfile = inject(MobilityProfileService).profile;
+  private readonly history = inject(TripHistoryService);
+
+  /** Les 3 derniers trajets, relançables en un clic sous le formulaire (#18). */
+  protected readonly recentTrips = computed(() => this.history.entries().slice(0, 3));
 
   /** « Fauteuil manuel, 0,70 m », ou « aucun » tant que le profil n'est pas renseigné. */
   protected readonly profileSummary = computed(() => {
@@ -106,6 +112,18 @@ export class TripEntry {
 
   protected readonly state = signal<TripEntryState>({ status: 'idle' });
   private readonly submitted = signal(false);
+
+  constructor() {
+    // « Relancer » depuis l'historique : le trajet est repris et calculé dès l'ouverture.
+    const pending = this.history.takePendingRelaunch();
+    if (pending) void this.relaunch(pending);
+  }
+
+  /** Reprend un trajet de l'historique et le calcule. */
+  protected relaunch(entry: TripHistoryEntry): Promise<void> {
+    this.form.setValue({ origin: entry.origin, destination: entry.destination });
+    return this.submit();
+  }
 
   protected readonly loading = computed(() => this.state().status === 'loading');
   protected readonly engineUsesProfile = ENGINE_USES_MOBILITY_PROFILE;
@@ -158,6 +176,7 @@ export class TripEntry {
         origin: origin.trim(),
         destination: destination.trim(),
       });
+      if (result.points.length > 0) this.history.record(origin, destination);
       this.state.set(
         result.points.length > 0
           ? {

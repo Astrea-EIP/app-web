@@ -63,6 +63,12 @@
     </div>
 
     <div class="trip__sr" aria-live="polite">{{ liveMessage() }}</div>
+
+    <app-recent-trips
+      [trips]="recentTrips()"
+      [disabled]="loading()"
+      (relaunch)="relaunch($event)"
+    />
   </section>
 
   <section class="trip__map" aria-label="Aperçu de la carte">

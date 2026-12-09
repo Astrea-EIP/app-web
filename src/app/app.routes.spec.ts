@@ -12,9 +12,7 @@ class Blank {}
 
 /** Remplace les pages lourdes par une page vide : on teste ici le routage, les titres et la 404. */
 const lightRoutes = routes.map((route) =>
-  route.component && route.path !== '**' && route.path !== 'history'
-    ? { ...route, component: Blank }
-    : route,
+  route.component && route.path !== '**' ? { ...route, component: Blank } : route,
 );
 
 describe('routes', () => {
@@ -69,10 +67,9 @@ describe('routes', () => {
     expect(TestBed.inject(Router).url).toBe('/trip-entry');
   });
 
-  it('replaces the history demo text with a coming-soon state', async () => {
+  it('opens the trip history', async () => {
     await harness.navigateByUrl('/history');
-    const root = harness.routeNativeElement!;
-    expect(root.querySelector('h1')?.textContent).toBe('Historique bientôt disponible');
-    expect(root.textContent).not.toContain('works!');
+    expect(title()).toBe('Historique – Astrea');
+    expect(TestBed.inject(Router).url).toBe('/history');
   });
 });
