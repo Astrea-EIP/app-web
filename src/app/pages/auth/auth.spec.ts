@@ -90,6 +90,15 @@ describe('Auth', () => {
       expect(errors()).toEqual([]);
     });
 
+    it('empties the password when switching, in both directions', () => {
+      type(field('Mot de passe'), 'secret');
+      switchTo('Créer un compte');
+      expect(field('Mot de passe').value).toBe('');
+      type(field('Mot de passe'), 'motdepasse1');
+      switchTo('Se connecter');
+      expect(field('Mot de passe').value).toBe('');
+    });
+
     it('does not offer a Google button', () => {
       expect(root.textContent).not.toContain('Google');
     });
@@ -216,6 +225,30 @@ describe('Auth', () => {
         password: 'secret',
       });
       expect(root.textContent).toContain('Vous êtes connecté');
+    });
+
+    it('empties the password after a successful login, without showing errors', () => {
+      account.login.mockReturnValue(of({ accessToken: 't' } satisfies AccountSession));
+      fillLogin();
+      submit();
+      expect(field('Mot de passe').value).toBe('');
+      expect(errors()).toEqual([]);
+    });
+
+    it('empties the password after a successful registration, without showing errors', () => {
+      account.register.mockReturnValue(of({ accessToken: 't' }));
+      switchTo('Créer un compte');
+      fillRegister();
+      submit();
+      expect(field('Mot de passe').value).toBe('');
+      expect(errors()).toEqual([]);
+    });
+
+    it('keeps the password after a failed login so it can be corrected', () => {
+      account.login.mockReturnValue(throwError(() => new AccountError('invalid-credentials')));
+      fillLogin();
+      submit();
+      expect(field('Mot de passe').value).toBe('secret');
     });
 
     it('keeps the token in the session after a login', () => {

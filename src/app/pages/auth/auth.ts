@@ -125,6 +125,7 @@ export class Auth {
   protected setMode(value: string | undefined): void {
     if ((value !== 'login' && value !== 'register') || value === this.mode()) return;
     this.mode.set(value);
+    this.clearPasswords();
     this.submitted.set(false);
     this.status.set('idle');
     this.serviceError.set(null);
@@ -198,6 +199,8 @@ export class Auth {
     request$.subscribe({
       next: (account: AccountSession) => {
         this.session.start(account.accessToken);
+        this.clearPasswords();
+        this.submitted.set(false);
         this.status.set('success');
         this.info.set(
           this.mode() === 'login' ? 'Vous êtes connecté·e.' : 'Votre compte a bien été créé.',
@@ -222,6 +225,12 @@ export class Auth {
       default:
         return "Un problème est survenu de notre côté. Vos informations n'ont pas été perdues, vous pouvez réessayer dans un instant.";
     }
+  }
+
+  /** Le mot de passe ne reste jamais dans un formulaire qu'on quitte ou qui a abouti. */
+  private clearPasswords(): void {
+    this.loginForm.controls.password.reset();
+    this.registerForm.controls.password.reset();
   }
 
   private focusFirstInvalid(): void {
