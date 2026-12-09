@@ -496,20 +496,24 @@ function withdrawalErrorMessage(kind: string | undefined): string {
     : REMOTE_WITHDRAWAL_FAILED_MESSAGE;
 }
 
+/** Nombre saisi ('0,65' ou '0.65'), en mètres, sans contrôle des bornes ; null si ce n'est pas un nombre. */
+function readWidthNumber(text: string): number | null {
+  const normalized = text.trim().replace(',', '.');
+  return /^\d+(\.\d+)?$/.test(normalized) ? Number(normalized) : null;
+}
+
 /** Largeur en mètres saisie par l'utilisateur ('0,65' ou '0.65') ; null si absente ou hors des bornes de l'API. */
 export function parseWidth(text: string): number | null {
-  const normalized = text.trim().replace(',', '.');
-  if (!/^\d+(\.\d+)?$/.test(normalized)) {
-    return null;
-  }
-  const value = Number(normalized);
-  return value >= WHEELCHAIR_WIDTH_MIN_M && value <= WHEELCHAIR_WIDTH_MAX_M ? value : null;
+  const value = readWidthNumber(text);
+  return value !== null && value >= WHEELCHAIR_WIDTH_MIN_M && value <= WHEELCHAIR_WIDTH_MAX_M
+    ? value
+    : null;
 }
 
 /** Message d'erreur de la largeur saisie, ou null si elle est valide. */
 export function widthMessage(text: string): string | null {
   if (text.trim() === '') return WIDTH_REQUIRED_MESSAGE;
-  if (!/^\d+([.,]\d+)?$/.test(text.trim())) return WIDTH_NOT_A_NUMBER_MESSAGE;
+  if (readWidthNumber(text) === null) return WIDTH_NOT_A_NUMBER_MESSAGE;
   return parseWidth(text) === null ? WIDTH_MESSAGE : null;
 }
 
