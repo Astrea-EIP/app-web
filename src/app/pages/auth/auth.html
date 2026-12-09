@@ -38,7 +38,15 @@
       }
 
       @if (mode() === 'login') {
-        <form class="auth__form" [formGroup]="loginForm" (ngSubmit)="submit()" novalidate>
+        <form
+          class="auth__form"
+          [formGroup]="loginForm"
+          (ngSubmit)="submit()"
+          (focusin)="onFocusIn($event)"
+          (mousedown)="onPointerDown()"
+          (mouseup)="onPointerUp()"
+          novalidate
+        >
           <app-text-field
             label="Adresse e-mail"
             type="email"
@@ -88,7 +96,7 @@
             label="Mot de passe"
             type="password"
             autocomplete="new-password"
-            hint="8 caractères minimum, avec au moins une lettre et un chiffre."
+            [hint]="passwordHint"
             [required]="true"
             [error]="error(registerForm, 'password')"
             formControlName="password"

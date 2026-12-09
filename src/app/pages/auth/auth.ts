@@ -7,6 +7,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
   FormControl,
@@ -49,7 +50,10 @@ export function passwordStrengthValidator(control: AbstractControl): ValidationE
   return strong ? null : { weakPassword: true };
 }
 
-/** Date de naissance au format AAAA-MM-JJ, réelle et passée. */
+/** Première année de naissance acceptée. */
+export const BIRTH_YEAR_MIN = 1900;
+
+/** Date de naissance au format AAAA-MM-JJ, réelle, à partir de 1900 et passée. */
 export function birthDateValidator(control: AbstractControl): ValidationErrors | null {
   const value = String(control.value ?? '');
   if (value === '') return null;
@@ -59,7 +63,9 @@ export function birthDateValidator(control: AbstractControl): ValidationErrors |
   const date = new Date(year, month - 1, day);
   const real =
     date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
-  return real && date.getTime() <= Date.now() && year >= 1900 ? null : { birthDate: true };
+  if (!real) return { birthDate: true };
+  if (year < BIRTH_YEAR_MIN) return { birthDateTooOld: true };
+  return date.getTime() <= Date.now() ? null : { birthDateFuture: true };
 }
 
 @Component({
@@ -85,6 +91,10 @@ export class Auth {
   readonly serviceError = signal<string | null>(null);
   readonly info = signal<string | null>(null);
   readonly submitted = signal(false);
+  /** Après un échec de connexion, le mot de passe reste saisi mais sera sélectionné en entier au retour dans le champ. */
+  readonly passwordKept = signal(false);
+  private pointerDown = false;
+  protected readonly passwordHint = `8 à ${PASSWORD_MAX_LENGTH} caractères, avec au moins une lettre et un chiffre.`;
 
   readonly loginForm = new FormGroup({
     email: new FormControl('', {
@@ -121,9 +131,17 @@ export class Auth {
     consent: new FormControl(false, { nonNullable: true, validators: [Validators.requiredTrue] }),
   });
 
+  constructor() {
+    // Dès que le mot de passe change (frappe, vidage), il n'y a plus rien à resélectionner.
+    this.loginForm.controls.password.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.passwordKept.set(false));
+  }
+
   protected setMode(value: string | undefined): void {
     if ((value !== 'login' && value !== 'register') || value === this.mode()) return;
     this.mode.set(value);
+    this.clearPasswords();
     this.submitted.set(false);
     this.status.set('idle');
     this.serviceError.set(null);
@@ -139,21 +157,25 @@ export class Auth {
       case 'name':
         return errors['maxlength']
           ? `Votre nom ne doit pas dépasser ${NAME_MAX_LENGTH} caractères.`
-          : 'Saisissez votre nom.';
+          : 'Indiquez votre nom.';
       case 'email':
-        if (errors['required']) return 'Saisissez votre adresse e-mail.';
+        if (errors['required']) return 'Indiquez votre adresse e-mail.';
         if (errors['maxlength'])
           return `L'adresse e-mail ne doit pas dépasser ${EMAIL_MAX_LENGTH} caractères.`;
-        return 'Cette adresse e-mail semble invalide. Exemple : nom@exemple.fr.';
+        return 'Cette adresse ne semble pas valide. Exemple : nom@exemple.fr';
       case 'password':
-        if (errors['required']) return 'Saisissez votre mot de passe.';
+        if (errors['required'])
+          return group === this.registerForm
+            ? 'Choisissez un mot de passe.'
+            : 'Indiquez votre mot de passe.';
         if (errors['maxlength'])
           return `Le mot de passe ne doit pas dépasser ${PASSWORD_MAX_LENGTH} caractères.`;
-        return 'Mot de passe trop faible : 8 caractères minimum, avec au moins une lettre et un chiffre.';
+        return `Utilisez 8 à ${PASSWORD_MAX_LENGTH} caractères, avec au moins une lettre et un chiffre.`;
       case 'birthDate':
-        return errors['required']
-          ? 'Saisissez votre date de naissance.'
-          : 'Indiquez une date de naissance valide, dans le passé.';
+        if (errors['required']) return 'Indiquez votre date de naissance.';
+        if (errors['birthDateFuture']) return 'La date de naissance doit être passée.';
+        if (errors['birthDateTooOld']) return `Indiquez une année à partir de ${BIRTH_YEAR_MIN}.`;
+        return 'Utilisez le format JJ/MM/AAAA, par exemple 14/07/1990.';
       case 'consent':
         return 'Pour créer un compte, vous devez accepter ce traitement de vos données.';
       default:
@@ -194,6 +216,8 @@ export class Auth {
     request$.subscribe({
       next: (account: AccountSession) => {
         this.session.start(account.accessToken);
+        this.clearPasswords();
+        this.submitted.set(false);
         this.status.set('success');
         this.info.set(
           this.mode() === 'login' ? 'Vous êtes connecté·e.' : 'Votre compte a bien été créé.',
@@ -201,6 +225,10 @@ export class Auth {
       },
       error: (err: unknown) => {
         this.status.set('error');
+        if (this.mode() === 'login') {
+          this.passwordKept.set(true);
+          this.selectPasswordIfFocused();
+        }
         this.serviceError.set(this.messageFor(err));
       },
     });
@@ -212,12 +240,56 @@ export class Auth {
       case 'unavailable':
         return "La connexion et la création de compte ne sont pas encore disponibles. Vos informations n'ont pas été enregistrées : vous pourrez réessayer très bientôt.";
       case 'invalid-credentials':
-        return "Nous n'avons pas reconnu cette adresse e-mail ou ce mot de passe. Vérifiez-les et réessayez.";
+        return 'E-mail ou mot de passe incorrect. Vérifiez-les et réessayez.';
       case 'email-already-used':
-        return 'Un compte existe déjà avec cette adresse e-mail. Essayez de vous connecter.';
+        return 'Un compte existe déjà avec cette adresse. Connectez-vous ou utilisez une autre adresse.';
       default:
         return "Un problème est survenu de notre côté. Vos informations n'ont pas été perdues, vous pouvez réessayer dans un instant.";
     }
+  }
+
+  /** Le mot de passe ne reste jamais dans un formulaire qu'on quitte ou qui a abouti. */
+  private clearPasswords(): void {
+    this.loginForm.controls.password.reset();
+    this.registerForm.controls.password.reset();
+  }
+
+  /**
+   * Envoi par Entrée depuis le champ mot de passe : le focus y est resté, donc focusin ne se
+   * redéclenchera pas. On sélectionne tout de suite, comme au retour dans le champ.
+   */
+  private selectPasswordIfFocused(): void {
+    const active = document.activeElement;
+    if (
+      active instanceof HTMLInputElement &&
+      active.type === 'password' &&
+      this.host.nativeElement.contains(active)
+    )
+      active.select();
+  }
+
+  protected onPointerDown(): void {
+    this.pointerDown = true;
+  }
+
+  /** Un clic qui n'a donné le focus à aucun champ ne doit pas compter pour le focus suivant. */
+  protected onPointerUp(): void {
+    this.pointerDown = false;
+  }
+
+  /**
+   * Au retour dans le champ mot de passe après un échec, tout le texte est sélectionné :
+   * taper le remplace en entier, les flèches permettent encore de corriger un caractère.
+   */
+  protected onFocusIn(event: FocusEvent): void {
+    const fromPointer = this.pointerDown;
+    this.pointerDown = false;
+    const input = event.target;
+    if (!this.passwordKept() || !(input instanceof HTMLInputElement) || input.type !== 'password')
+      return;
+    input.select();
+    // Le relâchement du clic placerait le curseur et annulerait la sélection.
+    if (fromPointer) input.addEventListener('mouseup', (e) => e.preventDefault(), { once: true });
   }
 
   private focusFirstInvalid(): void {
