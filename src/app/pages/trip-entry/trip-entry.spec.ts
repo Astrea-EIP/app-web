@@ -7,7 +7,14 @@ import {
   ItineraryRequest,
   ItineraryResult,
 } from '../../itinerary/itinerary.service';
-import { TripEntry, formatPoint, summarizeRoute } from './trip-entry';
+import { MAPLIBRE_LOADER } from '../../map/map-loader';
+import {
+  TripEntry,
+  formatDistance,
+  formatDuration,
+  formatPoint,
+  summarizeRoute,
+} from './trip-entry';
 
 const POINTS = [
   { lat: 48.8566, lng: 2.3522 },
@@ -27,7 +34,12 @@ describe('TripEntry', () => {
     compute = vi.fn(impl);
     await TestBed.configureTestingModule({
       imports: [TripEntry],
-      providers: [provideRouter([]), { provide: ITINERARY_SERVICE, useValue: { compute } }],
+      providers: [
+        provideRouter([]),
+        { provide: ITINERARY_SERVICE, useValue: { compute } },
+        // jsdom n'a pas WebGL : la carte reste « en chargement » (testée dans route-map.spec.ts).
+        { provide: MAPLIBRE_LOADER, useValue: () => new Promise(() => {}) },
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(TripEntry);
     el = fixture.nativeElement;
@@ -58,7 +70,8 @@ describe('TripEntry', () => {
     expect(el.querySelector('button[type="submit"]')?.textContent).toContain(
       'Calculer l’itinéraire',
     );
-    expect(el.textContent).toContain('n’est pas encore disponible');
+    expect(el.querySelector('app-route-map')).not.toBeNull();
+    expect(el.textContent).toContain('Carte centrée sur Nantes. Aucun itinéraire affiché');
   });
 
   it('requires both fields and does not call the service', async () => {
@@ -88,9 +101,20 @@ describe('TripEntry', () => {
     expect(el.textContent).toContain(
       'Trajet de 3 points, de (48,8566 ; 2,3522) à (48,8606 ; 2,3376).',
     );
-    // Le tracé de l'aperçu est illustratif : il ne doit pas passer pour le trajet calculé.
-    expect(el.querySelector('.trip__route')).toBeNull();
-    expect(el.querySelector('.trip__pin')).toBeNull();
+    // Le même texte sert d'alternative textuelle à la carte.
+    expect(el.querySelector('.route-map__caption')?.textContent).toContain(
+      'Trajet de 3 points, de (48,8566 ; 2,3522) à (48,8606 ; 2,3376).',
+    );
+  });
+
+  it('shows the distance and estimated duration when the API returns them', async () => {
+    await setup(() => Promise.resolve({ points: POINTS, distanceM: 1250.4, durationS: 900 }));
+    await fill('A', 'B');
+    await submit();
+    const text =
+      'Trajet de 1,3 km, durée estimée 15 min, de (48,8566 ; 2,3522) à (48,8606 ; 2,3376).';
+    expect(el.querySelector('.trip__results')?.textContent).toContain(text);
+    expect(el.querySelector('.route-map__caption')?.textContent).toContain(text);
   });
 
   it('says that the engine does not use the mobility profile yet', async () => {
@@ -297,5 +321,29 @@ describe('summarizeRoute', () => {
 
   it('uses the singular for a single point', () => {
     expect(summarizeRoute([{ lat: 1, lng: 2 }])).toBe('Trajet de 1 point, de (1 ; 2) à (1 ; 2).');
+  });
+
+  it('prefers the distance to the number of points, and adds the duration', () => {
+    expect(summarizeRoute([{ lat: 1, lng: 2 }], 850)).toBe(
+      'Trajet de 850 m, de (1 ; 2) à (1 ; 2).',
+    );
+    expect(summarizeRoute([{ lat: 1, lng: 2 }], 850, 600)).toBe(
+      'Trajet de 850 m, durée estimée 10 min, de (1 ; 2) à (1 ; 2).',
+    );
+  });
+});
+
+describe('formatDistance and formatDuration', () => {
+  it('formats short and long distances', () => {
+    expect(formatDistance(42)).toBe('40 m');
+    expect(formatDistance(999)).toBe('1000 m');
+    expect(formatDistance(1000)).toBe('1 km');
+    expect(formatDistance(12_345)).toBe('12,3 km');
+  });
+
+  it('formats durations in minutes, then hours', () => {
+    expect(formatDuration(20)).toBe('moins d’une minute');
+    expect(formatDuration(899.6)).toBe('15 min');
+    expect(formatDuration(3900)).toBe('1 h 05');
   });
 });

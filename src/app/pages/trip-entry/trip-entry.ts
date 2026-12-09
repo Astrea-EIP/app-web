@@ -22,6 +22,7 @@ import {
   ItineraryErrorKind,
   ItineraryPoint,
 } from '../../itinerary/itinerary.service';
+import { RouteMap } from '../../map/route-map/route-map';
 import { formatWidth, PROFILE_OPTIONS } from '../../profile/mobility-profile.models';
 import { MobilityProfileService } from '../../profile/mobility-profile.service';
 import { Alert } from '../../shared/alert/alert';
@@ -33,10 +34,12 @@ type Field = 'origin' | 'destination';
 export type TripEntryState =
   | { readonly status: 'idle' }
   | { readonly status: 'loading' }
-  /** Les points restent en mémoire de la page pour la future carte (#13). */
+  /** Les points sont tracés sur la carte (#13). */
   | {
       readonly status: 'success';
       readonly points: readonly ItineraryPoint[];
+      readonly distanceM?: number;
+      readonly durationS?: number;
       /** La session du compte a expiré (401) : le trajet a été calculé sans le compte. */
       readonly sessionExpired: boolean;
     }
@@ -61,10 +64,39 @@ export function formatPoint({ lat, lng }: ItineraryPoint): string {
   return `(${COORDINATE.format(lat)} ; ${COORDINATE.format(lng)})`;
 }
 
-/** « Trajet de 42 points, de (…) à (…). » */
-export function summarizeRoute(points: readonly ItineraryPoint[]): string {
-  const count = `${points.length} ${points.length > 1 ? 'points' : 'point'}`;
-  return `Trajet de ${count}, de ${formatPoint(points[0])} à ${formatPoint(points[points.length - 1])}.`;
+const KILOMETRES = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
+
+/** « 850 m », « 1,3 km ». */
+export function formatDistance(metres: number): string {
+  return metres < 1000
+    ? `${Math.round(metres / 10) * 10} m`
+    : `${KILOMETRES.format(metres / 1000)} km`;
+}
+
+/** « moins d’une minute », « 15 min », « 1 h 05 ». */
+export function formatDuration(seconds: number): string {
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 1) return 'moins d’une minute';
+  if (minutes < 60) return `${minutes} min`;
+  return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`;
+}
+
+/**
+ * Alternative textuelle du trajet, sous la carte et dans le résultat :
+ * « Trajet de 1,3 km, durée estimée 15 min, de (…) à (…). » Sans distance (api-back avant #142) :
+ * « Trajet de 42 points, de (…) à (…). »
+ */
+export function summarizeRoute(
+  points: readonly ItineraryPoint[],
+  distanceM?: number,
+  durationS?: number,
+): string {
+  const length =
+    distanceM !== undefined
+      ? formatDistance(distanceM)
+      : `${points.length} ${points.length > 1 ? 'points' : 'point'}`;
+  const duration = durationS !== undefined ? `, durée estimée ${formatDuration(durationS)}` : '';
+  return `Trajet de ${length}${duration}, de ${formatPoint(points[0])} à ${formatPoint(points[points.length - 1])}.`;
 }
 
 /** Référence d'erreur montrée au support : les 8 premiers caractères suffisent à la retrouver dans les journaux. */
@@ -78,7 +110,7 @@ export function notBlank(control: AbstractControl<string>): ValidationErrors | n
 }
 
 @Component({
-  imports: [ReactiveFormsModule, RouterLink, TextField, Button, Alert],
+  imports: [ReactiveFormsModule, RouterLink, TextField, Button, Alert, RouteMap],
   selector: 'app-trip-entry',
   styleUrl: './trip-entry.css',
   templateUrl: './trip-entry.html',
@@ -115,7 +147,14 @@ export class TripEntry {
   });
   protected readonly summary = computed(() => {
     const state = this.state();
-    return state.status === 'success' ? summarizeRoute(state.points) : '';
+    return state.status === 'success'
+      ? summarizeRoute(state.points, state.distanceM, state.durationS)
+      : '';
+  });
+  /** Tracé affiché sur la carte : vide hors succès (la carte reste centrée sur Nantes). */
+  protected readonly routePoints = computed(() => {
+    const state = this.state();
+    return state.status === 'success' ? state.points : [];
   });
   /**
    * Texte lu par les lecteurs d'écran (zone `aria-live` polie) : chargement et copie de la
@@ -163,6 +202,8 @@ export class TripEntry {
           ? {
               status: 'success',
               points: result.points,
+              distanceM: result.distanceM,
+              durationS: result.durationS,
               sessionExpired: result.sessionExpired === true,
             }
           : { status: 'empty' },
