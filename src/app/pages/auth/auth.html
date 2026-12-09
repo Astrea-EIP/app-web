@@ -38,7 +38,14 @@
       }
 
       @if (mode() === 'login') {
-        <form class="auth__form" [formGroup]="loginForm" (ngSubmit)="submit()" novalidate>
+        <form
+          class="auth__form"
+          [formGroup]="loginForm"
+          (ngSubmit)="submit()"
+          (focusin)="onFocusIn($event)"
+          (mousedown)="onPointerDown()"
+          novalidate
+        >
           <app-text-field
             label="Adresse e-mail"
             type="email"
@@ -52,6 +59,11 @@
             label="Mot de passe"
             type="password"
             autocomplete="current-password"
+            [hint]="
+              passwordKept()
+                ? 'Votre mot de passe est toujours saisi. Il sera sélectionné en entier quand vous reviendrez dans ce champ : tapez-le à nouveau pour le remplacer.'
+                : ''
+            "
             [required]="true"
             [error]="error(loginForm, 'password')"
             formControlName="password"

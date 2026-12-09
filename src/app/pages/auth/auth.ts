@@ -7,6 +7,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
   FormControl,
@@ -86,6 +87,9 @@ export class Auth {
   readonly serviceError = signal<string | null>(null);
   readonly info = signal<string | null>(null);
   readonly submitted = signal(false);
+  /** Après un échec de connexion, le mot de passe reste saisi mais sera sélectionné en entier au retour dans le champ. */
+  readonly passwordKept = signal(false);
+  private pointerDown = false;
 
   readonly loginForm = new FormGroup({
     email: new FormControl('', {
@@ -121,6 +125,13 @@ export class Auth {
     }),
     consent: new FormControl(false, { nonNullable: true, validators: [Validators.requiredTrue] }),
   });
+
+  constructor() {
+    // Dès que le mot de passe change (frappe, vidage), il n'y a plus rien à resélectionner.
+    this.loginForm.controls.password.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.passwordKept.set(false));
+  }
 
   protected setMode(value: string | undefined): void {
     if ((value !== 'login' && value !== 'register') || value === this.mode()) return;
@@ -208,6 +219,7 @@ export class Auth {
       },
       error: (err: unknown) => {
         this.status.set('error');
+        if (this.mode() === 'login') this.passwordKept.set(true);
         this.serviceError.set(this.messageFor(err));
       },
     });
@@ -231,6 +243,25 @@ export class Auth {
   private clearPasswords(): void {
     this.loginForm.controls.password.reset();
     this.registerForm.controls.password.reset();
+  }
+
+  protected onPointerDown(): void {
+    this.pointerDown = true;
+  }
+
+  /**
+   * Au retour dans le champ mot de passe après un échec, tout le texte est sélectionné :
+   * taper le remplace en entier, les flèches permettent encore de corriger un caractère.
+   */
+  protected onFocusIn(event: FocusEvent): void {
+    const fromPointer = this.pointerDown;
+    this.pointerDown = false;
+    const input = event.target;
+    if (!this.passwordKept() || !(input instanceof HTMLInputElement) || input.type !== 'password')
+      return;
+    input.select();
+    // Le relâchement du clic placerait le curseur et annulerait la sélection.
+    if (fromPointer) input.addEventListener('mouseup', (e) => e.preventDefault(), { once: true });
   }
 
   private focusFirstInvalid(): void {

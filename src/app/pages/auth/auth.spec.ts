@@ -251,6 +251,39 @@ describe('Auth', () => {
       expect(field('Mot de passe').value).toBe('secret');
     });
 
+    it('selects the whole kept password when the field is focused again after a failure', () => {
+      account.login.mockReturnValue(throwError(() => new AccountError('invalid-credentials')));
+      fillLogin();
+      submit();
+      const input = field('Mot de passe');
+      expect(root.textContent).toContain('Votre mot de passe est toujours saisi');
+      expect(input.getAttribute('aria-describedby')).toBeTruthy();
+      input.setSelectionRange(2, 2);
+      input.focus();
+      expect([input.selectionStart, input.selectionEnd]).toEqual([0, 'secret'.length]);
+    });
+
+    it('stops selecting the password once it has been retyped', () => {
+      account.login.mockReturnValue(throwError(() => new AccountError('invalid-credentials')));
+      fillLogin();
+      submit();
+      const input = field('Mot de passe');
+      type(input, 'nouveau');
+      expect(root.textContent).not.toContain('Votre mot de passe est toujours saisi');
+      field('Adresse e-mail').focus();
+      input.setSelectionRange(2, 2);
+      input.focus();
+      expect([input.selectionStart, input.selectionEnd]).toEqual([2, 2]);
+    });
+
+    it('does not select the password on focus before any failure', () => {
+      fillLogin();
+      const input = field('Mot de passe');
+      input.setSelectionRange(2, 2);
+      input.focus();
+      expect([input.selectionStart, input.selectionEnd]).toEqual([2, 2]);
+    });
+
     it('keeps the token in the session after a login', () => {
       account.login.mockReturnValue(of({ accessToken: 'jeton-login' } satisfies AccountSession));
       fillLogin();
