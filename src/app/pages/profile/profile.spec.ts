@@ -8,7 +8,7 @@ import { MobilityProfileService } from '../../profile/mobility-profile.service';
 import { SESSION_STORAGE_KEY } from '../../profile/session-mobility-profile.store';
 import {
   CONSENT_REQUIRED_MESSAGE,
-  MODEL_REQUIRED_MESSAGE,
+  MODEL_NAME_REQUIRED_MESSAGE,
   REMOTE_SAVE_FAILED_MESSAGE,
   REMOTE_WITHDRAWAL_FAILED_MESSAGE,
   WITHDRAWAL_DONE_MESSAGE,
@@ -16,6 +16,9 @@ import {
   SESSION_EXPIRED_MESSAGE,
   WIDTH_MESSAGE,
   parseWidth,
+  widthMessage,
+  WIDTH_NOT_A_NUMBER_MESSAGE,
+  WIDTH_REQUIRED_MESSAGE,
   PROFILE_REQUIRED_MESSAGE,
   Profile,
 } from './profile';
@@ -181,7 +184,9 @@ describe('Profile', () => {
       await click('Enregistrer mon profil');
       const input = root.querySelector<HTMLInputElement>('.model-field input')!;
       expect(input.getAttribute('aria-invalid')).toBe('true');
-      expect(root.querySelector('.field__error')!.textContent).toContain(MODEL_REQUIRED_MESSAGE);
+      expect(root.querySelector('.field__error')!.textContent).toContain(
+        MODEL_NAME_REQUIRED_MESSAGE,
+      );
       expect(root.querySelector('.field__error svg')).not.toBeNull();
       expect(root.querySelector('.passport')).toBeNull();
     });
@@ -190,7 +195,9 @@ describe('Profile', () => {
       await choose('Fauteuil manuel');
       await type('.model-field input', '   ');
       await click('Enregistrer mon profil');
-      expect(root.querySelector('.field__error')!.textContent).toContain(MODEL_REQUIRED_MESSAGE);
+      expect(root.querySelector('.field__error')!.textContent).toContain(
+        MODEL_NAME_REQUIRED_MESSAGE,
+      );
       await type('.model-field input', 'x'.repeat(81));
       expect(root.querySelector('.field__error')!.textContent).toContain('80 caractères');
     });
@@ -518,6 +525,16 @@ describe('Profile', () => {
       expect(TestBed.inject(SessionService).isAuthenticated()).toBe(false);
       await click('Me reconnecter');
       expect(navigate).toHaveBeenCalledWith(['/auth']);
+    });
+  });
+
+  describe('widthMessage', () => {
+    it('says what is wrong with the width, as in the Figma documentation', () => {
+      expect(widthMessage('  ')).toBe(WIDTH_REQUIRED_MESSAGE);
+      expect(widthMessage('large')).toBe(WIDTH_NOT_A_NUMBER_MESSAGE);
+      expect(widthMessage('3')).toBe(WIDTH_MESSAGE);
+      expect(WIDTH_MESSAGE).toBe('Indiquez une largeur entre 0,10 et 2 m.');
+      expect(widthMessage('0,70')).toBeNull();
     });
   });
 

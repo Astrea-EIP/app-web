@@ -59,7 +59,8 @@ export function birthDateValidator(control: AbstractControl): ValidationErrors |
   const date = new Date(year, month - 1, day);
   const real =
     date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
-  return real && date.getTime() <= Date.now() && year >= 1900 ? null : { birthDate: true };
+  if (!real || year < 1900) return { birthDate: true };
+  return date.getTime() <= Date.now() ? null : { birthDateFuture: true };
 }
 
 @Component({
@@ -139,21 +140,24 @@ export class Auth {
       case 'name':
         return errors['maxlength']
           ? `Votre nom ne doit pas dépasser ${NAME_MAX_LENGTH} caractères.`
-          : 'Saisissez votre nom.';
+          : 'Indiquez votre nom.';
       case 'email':
-        if (errors['required']) return 'Saisissez votre adresse e-mail.';
+        if (errors['required']) return 'Indiquez votre adresse e-mail.';
         if (errors['maxlength'])
           return `L'adresse e-mail ne doit pas dépasser ${EMAIL_MAX_LENGTH} caractères.`;
-        return 'Cette adresse e-mail semble invalide. Exemple : nom@exemple.fr.';
+        return 'Cette adresse ne semble pas valide. Exemple : nom@exemple.fr';
       case 'password':
-        if (errors['required']) return 'Saisissez votre mot de passe.';
+        if (errors['required'])
+          return group === this.registerForm
+            ? 'Choisissez un mot de passe.'
+            : 'Indiquez votre mot de passe.';
         if (errors['maxlength'])
           return `Le mot de passe ne doit pas dépasser ${PASSWORD_MAX_LENGTH} caractères.`;
-        return 'Mot de passe trop faible : 8 caractères minimum, avec au moins une lettre et un chiffre.';
+        return `Utilisez 8 à ${PASSWORD_MAX_LENGTH} caractères, avec au moins une lettre et un chiffre.`;
       case 'birthDate':
-        return errors['required']
-          ? 'Saisissez votre date de naissance.'
-          : 'Indiquez une date de naissance valide, dans le passé.';
+        if (errors['required']) return 'Indiquez votre date de naissance.';
+        if (errors['birthDateFuture']) return 'La date de naissance doit être passée.';
+        return 'Utilisez le format JJ/MM/AAAA, par exemple 14/07/1990.';
       case 'consent':
         return 'Pour créer un compte, vous devez accepter ce traitement de vos données.';
       default:
@@ -212,9 +216,9 @@ export class Auth {
       case 'unavailable':
         return "La connexion et la création de compte ne sont pas encore disponibles. Vos informations n'ont pas été enregistrées : vous pourrez réessayer très bientôt.";
       case 'invalid-credentials':
-        return "Nous n'avons pas reconnu cette adresse e-mail ou ce mot de passe. Vérifiez-les et réessayez.";
+        return 'E-mail ou mot de passe incorrect. Vérifiez-les et réessayez.';
       case 'email-already-used':
-        return 'Un compte existe déjà avec cette adresse e-mail. Essayez de vous connecter.';
+        return 'Un compte existe déjà avec cette adresse. Connectez-vous ou utilisez une autre adresse.';
       default:
         return "Un problème est survenu de notre côté. Vos informations n'ont pas été perdues, vous pouvez réessayer dans un instant.";
     }

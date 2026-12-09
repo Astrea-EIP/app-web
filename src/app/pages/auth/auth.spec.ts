@@ -102,10 +102,7 @@ describe('Auth', () => {
       submit();
       await fixture.whenStable();
       TestBed.inject(ApplicationRef).tick();
-      expect(errors()).toEqual([
-        'Saisissez votre adresse e-mail.',
-        'Saisissez votre mot de passe.',
-      ]);
+      expect(errors()).toEqual(['Indiquez votre adresse e-mail.', 'Indiquez votre mot de passe.']);
       expect(account.login).not.toHaveBeenCalled();
       expect(document.activeElement).toBe(field('Adresse e-mail'));
     });
@@ -115,7 +112,7 @@ describe('Auth', () => {
       type(email, 'camille@');
       expect(errors()).toEqual([]);
       blur(email);
-      expect(errors()[0]).toContain('semble invalide');
+      expect(errors()[0]).toContain('ne semble pas valide');
       expect(email.getAttribute('aria-invalid')).toBe('true');
     });
 
@@ -137,7 +134,9 @@ describe('Auth', () => {
       submit();
       const list = errors();
       expect(list).toHaveLength(5);
-      expect(list[0]).toBe('Saisissez votre nom.');
+      expect(list[0]).toBe('Indiquez votre nom.');
+      expect(list[2]).toBe('Choisissez un mot de passe.');
+      expect(list[3]).toBe('Indiquez votre date de naissance.');
       expect(list[4]).toContain('vous devez accepter');
       expect(account.register).not.toHaveBeenCalled();
     });
@@ -146,9 +145,9 @@ describe('Auth', () => {
       const password = field('Mot de passe');
       type(password, 'abc');
       blur(password);
-      expect(errors()[0]).toContain('trop faible');
+      expect(errors()[0]).toContain('au moins une lettre et un chiffre');
       type(password, 'abcdefgh');
-      expect(errors()[0]).toContain('trop faible');
+      expect(errors()[0]).toContain('au moins une lettre et un chiffre');
       type(password, 'abcdefg1');
       expect(errors()).toEqual([]);
     });
@@ -182,7 +181,14 @@ describe('Auth', () => {
       const date = field('Date de naissance');
       type(date, '2999-01-01');
       blur(date);
-      expect(errors()[0]).toContain('date de naissance valide');
+      expect(errors()[0]).toBe('La date de naissance doit être passée.');
+    });
+
+    it('asks for the expected format when the date is not real', () => {
+      const date = field('Date de naissance');
+      type(date, '1850-01-01');
+      blur(date);
+      expect(errors()[0]).toContain('JJ/MM/AAAA');
     });
 
     it('requires consent with an icon and text', () => {
@@ -270,7 +276,7 @@ describe('Auth', () => {
       submit();
       const alert = $('app-alert');
       expect(alert.getAttribute('role')).toBe('alert');
-      expect(alert.textContent).toContain('pas reconnu cette adresse e-mail');
+      expect(alert.textContent).toContain('E-mail ou mot de passe incorrect');
     });
 
     it('maps an unknown failure to a generic message', () => {
