@@ -49,11 +49,17 @@ export class MobilityProfileService {
   constructor() {
     this.load();
     // À la connexion, le profil du compte remplace celui du stockage local.
+    // Sans session (rechargement de la page, déconnexion, jeton refusé), la copie du profil d'un
+    // compte est oubliée : cette donnée de santé ne reste pas affichée à qui utilise l'onglet ensuite.
     effect(() => {
       const token = this.session.accessToken();
-      if (token) {
-        untracked(() => this.loadRemote(token));
-      }
+      untracked(() => {
+        if (token) {
+          this.loadRemote(token);
+        } else if (this.current()?.onAccount) {
+          this.forgetLocal();
+        }
+      });
     });
   }
 

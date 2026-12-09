@@ -1,4 +1,12 @@
-import { Component, ElementRef, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import {
   AbstractControl,
   FormBuilder,
@@ -14,6 +22,8 @@ import {
   ItineraryErrorKind,
   ItineraryPoint,
 } from '../../itinerary/itinerary.service';
+import { formatWidth, PROFILE_OPTIONS } from '../../profile/mobility-profile.models';
+import { MobilityProfileService } from '../../profile/mobility-profile.service';
 import { Alert } from '../../shared/alert/alert';
 import { Button } from '../../shared/button/button';
 import { TextField } from '../../shared/text-field/text-field';
@@ -57,6 +67,11 @@ export function summarizeRoute(points: readonly ItineraryPoint[]): string {
   return `Trajet de ${count}, de ${formatPoint(points[0])} à ${formatPoint(points[points.length - 1])}.`;
 }
 
+/** Référence d'erreur montrée au support : les 8 premiers caractères suffisent à la retrouver dans les journaux. */
+export function shortReference(errorId: string): string {
+  return errorId.slice(0, 8);
+}
+
 /** Refuse les valeurs vides ou faites uniquement d'espaces. */
 export function notBlank(control: AbstractControl<string>): ValidationErrors | null {
   return (control.value ?? '').trim() ? null : { required: true };
@@ -71,6 +86,18 @@ export function notBlank(control: AbstractControl<string>): ValidationErrors | n
 export class TripEntry {
   private readonly itinerary = inject(ITINERARY_SERVICE);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  private readonly mobilityProfile = inject(MobilityProfileService).profile;
+
+  /** « Fauteuil manuel, 0,70 m », ou « aucun » tant que le profil n'est pas renseigné. */
+  protected readonly profileSummary = computed(() => {
+    const data = this.mobilityProfile();
+    if (!data) return 'aucun';
+    const label = PROFILE_OPTIONS.find((option) => option.id === data.profile)?.label ?? '';
+    return 'wheelchairWidthM' in data ? `${label}, ${formatWidth(data.wheelchairWidthM)}` : label;
+  });
+  protected readonly copied = signal(false);
+  protected readonly shortReference = shortReference;
 
   protected readonly form = inject(FormBuilder).nonNullable.group({
     origin: ['', [Validators.required, notBlank]],
@@ -90,13 +117,14 @@ export class TripEntry {
     const state = this.state();
     return state.status === 'success' ? summarizeRoute(state.points) : '';
   });
-  /** Texte lu par les lecteurs d'écran (zone `aria-live` polie). */
+  /**
+   * Texte lu par les lecteurs d'écran (zone `aria-live` polie) : chargement et copie de la
+   * référence. Résultat et erreurs sont annoncés par leurs propres zones (`.trip__results`,
+   * `.trip__errors`), présentes avant le calcul.
+   */
   protected readonly liveMessage = computed(() => {
-    const state = this.state();
-    if (state.status === 'loading') return 'Calcul de l’itinéraire en cours…';
-    if (state.status === 'success') return 'Itinéraire calculé.';
-    if (state.status === 'empty') return 'Aucun itinéraire à afficher pour cette recherche.';
-    return '';
+    if (this.state().status === 'loading') return 'Calcul de l’itinéraire en cours…';
+    return this.copied() ? 'Référence copiée.' : '';
   });
 
   protected fieldError(field: Field): string | null {
@@ -148,6 +176,37 @@ export class TripEntry {
         retryAfterSeconds: known?.details.retryAfterSeconds,
       });
     }
+    this.copied.set(false);
+    this.revealResult();
+  }
+
+  protected async copyReference(errorId: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(shortReference(errorId));
+      this.copied.set(true);
+    } catch {
+      // Presse-papiers refusé : la référence reste affichée et sélectionnable.
+    }
+  }
+
+  /**
+   * Petit écran : le message (résultat ou erreur) peut s'afficher sous la carte, hors de la vue.
+   * On le fait défiler juste assez pour qu'il soit visible, au-dessus de la barre du bas.
+   */
+  private revealResult(): void {
+    afterNextRender(
+      () => {
+        // Le résultat (ou « Aucun résultat ») suit l'éventuel avis de session expirée.
+        const target =
+          this.state().status === 'error'
+            ? '.trip__message'
+            : '.trip__results app-alert:last-of-type';
+        this.host.nativeElement.querySelector<HTMLElement>(target)?.scrollIntoView?.({
+          block: 'nearest',
+        });
+      },
+      { injector: this.injector },
+    );
   }
 
   /** « Modifier la recherche » : ramène le focus sur le départ. */

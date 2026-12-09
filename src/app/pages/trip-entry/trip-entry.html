@@ -26,7 +26,7 @@
       />
 
       <div class="trip__profile">
-        <span class="trip__badge">Profil de mobilité utilisé</span>
+        <span class="trip__badge">Profil utilisé : {{ profileSummary() }}</span>
         <a class="trip__link" routerLink="/profile">Modifier</a>
       </div>
 
@@ -35,30 +35,34 @@
       </button>
     </form>
 
-    @if (sessionExpired()) {
-      <app-alert tone="info" title="Session expirée">
-        Ta session a expiré, tu as été déconnecté. Ton trajet a été calculé sans ton compte.
-      </app-alert>
-    }
-    @if (state().status === 'success') {
-      <app-alert tone="info" title="Itinéraire calculé">
-        {{ summary() }}
-        @if (!engineUsesProfile) {
-          <span class="trip__notice">
-            Le calcul ne tient pas encore compte de votre profil de mobilité : vérifiez
-            l’accessibilité du trajet avant de partir.
-          </span>
-        }
-      </app-alert>
-    }
-    @if (state().status === 'empty') {
-      <app-alert tone="info" title="Aucun résultat">
-        Le calcul s’est bien déroulé, mais aucun itinéraire n’est à afficher pour cette recherche.
-        Essayez avec un autre départ ou une autre arrivée.
-      </app-alert>
-    }
+    <!-- Zone présente avant le calcul : elle annonce le résultat dès qu'il s'affiche. -->
+    <div class="trip__results" role="status">
+      @if (sessionExpired()) {
+        <app-alert tone="info" title="Session expirée" [live]="false">
+          Votre session a expiré, vous avez été déconnecté. Votre trajet a été calculé sans votre
+          compte.
+        </app-alert>
+      }
+      @if (state().status === 'success') {
+        <app-alert tone="info" title="Itinéraire calculé" [live]="false">
+          {{ summary() }}
+          @if (!engineUsesProfile) {
+            <span class="trip__notice">
+              Le calcul ne tient pas encore compte de votre profil de mobilité : vérifiez
+              l’accessibilité du trajet avant de partir.
+            </span>
+          }
+        </app-alert>
+      }
+      @if (state().status === 'empty') {
+        <app-alert tone="info" title="Aucun résultat" [live]="false">
+          Le calcul s’est bien déroulé, mais aucun itinéraire n’est à afficher pour cette recherche.
+          Essayez avec un autre départ ou une autre arrivée.
+        </app-alert>
+      }
+    </div>
 
-    <p class="trip__sr" aria-live="polite">{{ liveMessage() }}</p>
+    <div class="trip__sr" aria-live="polite">{{ liveMessage() }}</div>
   </section>
 
   <section class="trip__map" aria-label="Aperçu de la carte">
@@ -95,72 +99,81 @@
       Aperçu illustratif : la carte interactive n’est pas encore disponible.
     </p>
 
-    @if (errorState(); as error) {
-      <div class="trip__message">
-        @switch (error.kind) {
-          @case ('no-profile') {
-            <app-alert tone="error" title="Profil de mobilité à renseigner">
-              Pour calculer un itinéraire adapté, renseignez d’abord votre profil de mobilité.
-            </app-alert>
-            <a appButton variant="secondary" routerLink="/profile">Renseigner mon profil</a>
+    <!-- Zone présente avant le calcul : elle annonce l'erreur dès qu'elle s'affiche. -->
+    <div class="trip__errors" role="alert">
+      @if (errorState(); as error) {
+        <div class="trip__message">
+          @switch (error.kind) {
+            @case ('no-profile') {
+              <app-alert tone="error" title="Profil de mobilité à renseigner" [live]="false">
+                Pour calculer un itinéraire adapté, renseignez d’abord votre profil de mobilité.
+              </app-alert>
+              <a appButton variant="secondary" routerLink="/profile">Renseigner mon profil</a>
+            }
+            @case ('invalid-request') {
+              <app-alert tone="error" title="Départ ou arrivée non reconnu" [live]="false">
+                Vérifiez l’orthographe des adresses, ou saisissez des coordonnées au format «
+                lat,lng » avec un point décimal (par exemple 48.8566,2.3522).
+              </app-alert>
+              <button appButton type="button" variant="secondary" (click)="editSearch()">
+                Modifier la recherche
+              </button>
+            }
+            @case ('unprocessable') {
+              <app-alert tone="error" title="Aucun itinéraire possible" [live]="false">
+                Aucun trajet adapté à votre profil n’a été trouvé entre ces deux points. Un point
+                est peut-être en dehors de la zone couverte par la carte, ou trop loin d’un chemin.
+              </app-alert>
+              <button appButton type="button" variant="secondary" (click)="editSearch()">
+                Modifier la recherche
+              </button>
+              <a appButton variant="secondary" routerLink="/profile">Modifier mon profil</a>
+            }
+            @case ('rate-limited') {
+              <app-alert tone="error" title="Trop de demandes" [live]="false">
+                Vous avez lancé beaucoup de calculs en peu de temps.
+                @if (error.retryAfterSeconds) {
+                  Réessayez dans {{ error.retryAfterSeconds }}
+                  {{ error.retryAfterSeconds > 1 ? 'secondes' : 'seconde' }}.
+                } @else {
+                  Réessayez dans un instant.
+                }
+              </app-alert>
+              <button appButton type="button" variant="secondary" (click)="submit()">
+                Réessayer
+              </button>
+            }
+            @case ('unauthorized') {
+              <app-alert tone="error" title="Accès au service refusé" [live]="false">
+                Le serveur n’a pas accepté la demande, même après une nouvelle connexion. Réessayez
+                dans un instant.
+              </app-alert>
+              <button appButton type="button" variant="secondary" (click)="submit()">
+                Réessayer
+              </button>
+            }
+            @default {
+              <app-alert tone="error" title="Un problème est survenu" [live]="false">
+                Nous n’avons pas pu calculer l’itinéraire. Réessayez dans un instant.
+                @if (error.errorId) {
+                  <details class="trip__details">
+                    <summary>Afficher les détails pour le support</summary>
+                    <span class="trip__code">
+                      Référence : <code>{{ shortReference(error.errorId) }}</code>
+                    </span>
+                    <button class="trip__copy" type="button" (click)="copyReference(error.errorId)">
+                      {{ copied() ? 'Référence copiée' : 'Copier la référence' }}
+                    </button>
+                  </details>
+                }
+              </app-alert>
+              <button appButton type="button" variant="secondary" (click)="submit()">
+                Réessayer
+              </button>
+            }
           }
-          @case ('invalid-request') {
-            <app-alert tone="error" title="Départ ou arrivée non reconnu">
-              Vérifiez l’orthographe des adresses, ou saisissez des coordonnées au format « lat,lng
-              » avec un point décimal (par exemple 48.8566,2.3522).
-            </app-alert>
-            <button appButton type="button" variant="secondary" (click)="editSearch()">
-              Modifier la recherche
-            </button>
-          }
-          @case ('unprocessable') {
-            <app-alert tone="error" title="Aucun itinéraire possible">
-              Aucun trajet adapté à votre profil n’a été trouvé entre ces deux points. Un point est
-              peut-être en dehors de la zone couverte par la carte, ou trop loin d’un chemin.
-            </app-alert>
-            <button appButton type="button" variant="secondary" (click)="editSearch()">
-              Modifier la recherche
-            </button>
-            <a appButton variant="secondary" routerLink="/profile">Modifier mon profil</a>
-          }
-          @case ('rate-limited') {
-            <app-alert tone="error" title="Trop de demandes">
-              Vous avez lancé beaucoup de calculs en peu de temps.
-              @if (error.retryAfterSeconds) {
-                Réessayez dans {{ error.retryAfterSeconds }}
-                {{ error.retryAfterSeconds > 1 ? 'secondes' : 'seconde' }}.
-              } @else {
-                Réessayez dans un instant.
-              }
-            </app-alert>
-            <button appButton type="button" variant="secondary" (click)="submit()">
-              Réessayer
-            </button>
-          }
-          @case ('unauthorized') {
-            <app-alert tone="error" title="Accès au service refusé">
-              Le serveur n’a pas accepté la demande, même après une nouvelle connexion. Réessayez
-              dans un instant.
-            </app-alert>
-            <button appButton type="button" variant="secondary" (click)="submit()">
-              Réessayer
-            </button>
-          }
-          @default {
-            <app-alert tone="error" title="Un problème est survenu">
-              Nous n’avons pas pu calculer l’itinéraire. Réessayez dans un instant.
-              @if (error.errorId) {
-                <span class="trip__code">
-                  Pour signaler le problème, indiquez ce code : {{ error.errorId }}
-                </span>
-              }
-            </app-alert>
-            <button appButton type="button" variant="secondary" (click)="submit()">
-              Réessayer
-            </button>
-          }
-        }
-      </div>
-    }
+        </div>
+      }
+    </div>
   </section>
 </div>

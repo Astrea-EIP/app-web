@@ -627,7 +627,7 @@ describe('Profile', () => {
       expect(text()).toContain(WITHDRAWAL_DONE_MESSAGE);
     });
 
-    it('does not announce success for an account profile once signed out', async () => {
+    it('forgets an account profile once the session ends, without announcing a withdrawal', async () => {
       const http = signedIn();
       await create();
       http.match(() => true);
@@ -638,10 +638,11 @@ describe('Profile', () => {
       TestBed.inject(SessionService).end();
       await settle();
 
-      await withdraw();
-
+      // Donnée de santé du compte : plus affichée à qui utilise l'onglet sans session.
+      expect(TestBed.inject(MobilityProfileService).profile()).toBeNull();
+      expect(text()).not.toContain('Retirer mon consentement');
       expect(text()).not.toContain(WITHDRAWAL_DONE_MESSAGE);
-      expect(text()).toContain(WITHDRAWAL_SESSION_EXPIRED_MESSAGE);
+      http.expectNone((r) => r.method === 'DELETE');
     });
 
     it('still offers the retry when the page is opened again', async () => {

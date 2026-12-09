@@ -66,7 +66,7 @@
           </li>
         </ul>
       }
-    } @else {
+    } @else if (!onAuthPage()) {
       <a class="account__sign-in" routerLink="/auth">{{ 'nav.signIn' | translate }}</a>
     }
   </div>
