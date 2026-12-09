@@ -104,9 +104,9 @@ describe('TripEntry', () => {
     await setup(() => Promise.resolve({ points: POINTS, sessionExpired: true }));
     await fill('A', 'B');
     await submit();
-    const status = el.querySelector('app-alert[role="status"]');
+    const status = el.querySelector('[role="status"].trip__results');
     expect(status?.textContent).toContain(
-      'Ta session a expiré, tu as été déconnecté. Ton trajet a été calculé sans ton compte.',
+      'Votre session a expiré, vous avez été déconnecté. Votre trajet a été calculé sans votre compte.',
     );
   });
 
@@ -114,7 +114,7 @@ describe('TripEntry', () => {
     await setup();
     await fill('A', 'B');
     await submit();
-    expect(el.textContent).not.toContain('Ta session a expiré');
+    expect(el.textContent).not.toContain('Votre session a expiré');
   });
 
   it('shows a loading state and ignores a second submit', async () => {
@@ -143,7 +143,7 @@ describe('TripEntry', () => {
     await fill('A', 'B');
     await submit();
     const alert = el.querySelector('.trip__message app-alert');
-    expect(alert?.getAttribute('role')).toBe('alert');
+    expect(alert?.closest('[role="alert"]')).toBe(el.querySelector('.trip__errors'));
     expect(alert?.textContent).toContain('Profil de mobilité à renseigner');
     expect(el.querySelector('.trip__message a[href="/profile"]')?.textContent).toContain(
       'Renseigner mon profil',
@@ -155,7 +155,7 @@ describe('TripEntry', () => {
     await fill('A', 'Rue des Zzzz');
     await submit();
     const alert = el.querySelector('.trip__message app-alert');
-    expect(alert?.getAttribute('role')).toBe('alert');
+    expect(alert?.closest('[role="alert"]')).toBe(el.querySelector('.trip__errors'));
     expect(alert?.textContent).toContain('Départ ou arrivée non reconnu');
     el.querySelector<HTMLButtonElement>('.trip__message button')!.click();
     fixture.detectChanges();
@@ -166,7 +166,7 @@ describe('TripEntry', () => {
     await setup(() => Promise.reject(new ItineraryError('unprocessable')));
     await fill('A', 'Kiev, Ukraine');
     await submit();
-    expect(el.querySelector('.trip__message app-alert')?.getAttribute('role')).toBe('alert');
+    expect(el.querySelector('.trip__errors[role="alert"] .trip__message app-alert')).not.toBeNull();
     expect(el.textContent).toContain('Aucun itinéraire possible');
     expect(el.querySelector('.trip__message a[href="/profile"]')?.textContent).toContain(
       'Modifier mon profil',
@@ -195,7 +195,7 @@ describe('TripEntry', () => {
     await setup(() => Promise.reject(new ItineraryError('unauthorized')));
     await fill('A', 'B');
     await submit();
-    expect(el.querySelector('.trip__message app-alert')?.getAttribute('role')).toBe('alert');
+    expect(el.querySelector('.trip__errors[role="alert"] .trip__message app-alert')).not.toBeNull();
     expect(el.textContent).toContain('Accès au service refusé');
   });
 
@@ -209,8 +209,16 @@ describe('TripEntry', () => {
     await fill('A', 'B');
     await submit();
     expect(el.textContent).toContain('Un problème est survenu');
-    expect(el.textContent).toContain('indiquez ce code : 3f9a1c0b');
-    el.querySelector<HTMLButtonElement>('.trip__message button')!.click();
+    // Le code est replié : il ne sert qu'au support (décision de Carlos, 9 déc. 2026).
+    const details = el.querySelector<HTMLDetailsElement>('.trip__details')!;
+    expect(details.open).toBe(false);
+    expect(details.querySelector('summary')?.textContent).toContain(
+      'Afficher les détails pour le support',
+    );
+    expect(details.querySelector('code')?.textContent).toBe('3f9a1c0b');
+    Array.from(el.querySelectorAll<HTMLButtonElement>('.trip__message button'))
+      .find((b) => b.textContent?.includes('Réessayer'))!
+      .click();
     await fixture.whenStable();
     fixture.detectChanges();
     expect(compute).toHaveBeenCalledTimes(2);
@@ -218,12 +226,67 @@ describe('TripEntry', () => {
     expect(el.textContent).toContain('Itinéraire calculé');
   });
 
+  it('announces the result through a live region present before the calculation', async () => {
+    await setup();
+    const region = el.querySelector('.trip__results[role="status"]');
+    expect(region).not.toBeNull();
+    expect(region!.textContent?.trim()).toBe('');
+    await fill('A', 'B');
+    await submit();
+    expect(el.querySelector('.trip__results[role="status"]')).toBe(region);
+    expect(region!.textContent).toContain('Itinéraire calculé');
+    expect(region!.querySelector('app-alert')?.hasAttribute('role')).toBe(false);
+    expect(el.querySelector('.trip__sr')?.textContent?.trim()).toBe('');
+  });
+
+  it('announces errors through an alert region present before the calculation', async () => {
+    await setup(() => Promise.reject(new ItineraryError('server', { errorId: '3f9a1c0b' })));
+    const region = el.querySelector('.trip__errors[role="alert"]');
+    expect(region).not.toBeNull();
+    expect(region!.textContent?.trim()).toBe('');
+    await fill('A', 'B');
+    await submit();
+    expect(region!.textContent).toContain('Un problème est survenu');
+    expect(region!.querySelector('app-alert')?.hasAttribute('role')).toBe(false);
+  });
+
+  it('announces that the reference was copied', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    await setup(() => Promise.reject(new ItineraryError('server', { errorId: '3f9a1c0b-aaaa' })));
+    await fill('A', 'B');
+    await submit();
+    el.querySelector<HTMLButtonElement>('.trip__copy')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(writeText).toHaveBeenCalledWith('3f9a1c0b');
+    expect(el.querySelector('.trip__sr')?.textContent).toContain('Référence copiée');
+  });
+
+  it('scrolls to the computed route, not to the session notice above it', async () => {
+    const scrolled: Element[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+    };
+    try {
+      await setup(() => Promise.resolve({ points: POINTS, sessionExpired: true }));
+      await fill('A', 'B');
+      await submit();
+      await fixture.whenStable();
+      expect(scrolled.at(-1)?.textContent).toContain('Itinéraire calculé');
+      expect(scrolled.at(-1)?.textContent).not.toContain('Session expirée');
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
   it('treats any unknown failure (e.g. unwired service) as a server error', async () => {
     await setup(() => Promise.reject(new Error('boom')));
     await fill('A', 'B');
     await submit();
     expect(el.textContent).toContain('Un problème est survenu');
-    expect(el.textContent).not.toContain('indiquez ce code');
+    expect(el.querySelector('.trip__details')).toBeNull();
   });
 });
 
