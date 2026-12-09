@@ -20,7 +20,14 @@ export type AlertTone = 'error' | 'info';
 export class Alert {
   readonly tone = input<AlertTone>('info');
   readonly title = input<string | null>(null);
+  /**
+   * `false` quand l'alerte est insérée dans une zone `aria-live` déjà présente, qui l'annonce :
+   * une région créée en même temps que son contenu est souvent ignorée des lecteurs d'écran.
+   */
+  readonly live = input(true);
 
   /** Une erreur est annoncée immédiatement ; une info reste polie. */
-  protected readonly role = computed(() => (this.tone() === 'error' ? 'alert' : 'status'));
+  protected readonly role = computed(() =>
+    this.live() ? (this.tone() === 'error' ? 'alert' : 'status') : null,
+  );
 }
