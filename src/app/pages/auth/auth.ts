@@ -219,7 +219,10 @@ export class Auth {
       },
       error: (err: unknown) => {
         this.status.set('error');
-        if (this.mode() === 'login') this.passwordKept.set(true);
+        if (this.mode() === 'login') {
+          this.passwordKept.set(true);
+          this.selectPasswordIfFocused();
+        }
         this.serviceError.set(this.messageFor(err));
       },
     });
@@ -243,6 +246,20 @@ export class Auth {
   private clearPasswords(): void {
     this.loginForm.controls.password.reset();
     this.registerForm.controls.password.reset();
+  }
+
+  /**
+   * Envoi par Entrée depuis le champ mot de passe : le focus y est resté, donc focusin ne se
+   * redéclenchera pas. On sélectionne tout de suite, comme au retour dans le champ.
+   */
+  private selectPasswordIfFocused(): void {
+    const active = document.activeElement;
+    if (
+      active instanceof HTMLInputElement &&
+      active.type === 'password' &&
+      this.host.nativeElement.contains(active)
+    )
+      active.select();
   }
 
   protected onPointerDown(): void {

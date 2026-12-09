@@ -261,6 +261,17 @@ describe('Auth', () => {
       expect([input.selectionStart, input.selectionEnd]).toEqual([0, 'secret'.length]);
     });
 
+    it('selects the kept password at once when the login was sent from that field', () => {
+      account.login.mockReturnValue(throwError(() => new AccountError('invalid-credentials')));
+      fillLogin();
+      const input = field('Mot de passe');
+      input.focus();
+      input.setSelectionRange(6, 6);
+      submit();
+      expect(document.activeElement).toBe(input);
+      expect([input.selectionStart, input.selectionEnd]).toEqual([0, 'secret'.length]);
+    });
+
     it('stops selecting the password once it has been retyped', () => {
       account.login.mockReturnValue(throwError(() => new AccountError('invalid-credentials')));
       fillLogin();
