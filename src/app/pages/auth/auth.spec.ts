@@ -4,7 +4,8 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 import { AccountError, AccountSession } from '../../auth/account.models';
 import { AccountService, UnavailableAccountService } from '../../auth/account.service';
 import { SessionService } from '../../auth/session.service';
-import { Auth } from './auth';
+import { FormControl } from '@angular/forms';
+import { Auth, birthDateValidator } from './auth';
 
 describe('Auth', () => {
   let fixture: ComponentFixture<Auth>;
@@ -193,11 +194,19 @@ describe('Auth', () => {
       expect(errors()[0]).toBe('La date de naissance doit être passée.');
     });
 
-    it('asks for the expected format when the date is not real', () => {
+    it('asks for a year from 1900 when the date is too old', () => {
       const date = field('Date de naissance');
       type(date, '1850-01-01');
       blur(date);
-      expect(errors()[0]).toContain('JJ/MM/AAAA');
+      expect(errors()[0]).toBe('Indiquez une année à partir de 1900.');
+    });
+
+    it('tells a date that does not exist from one that is too old', () => {
+      const control = (value: string) => new FormControl(value);
+      expect(birthDateValidator(control('2023-02-30'))).toEqual({ birthDate: true });
+      expect(birthDateValidator(control('14/07/1990'))).toEqual({ birthDate: true });
+      expect(birthDateValidator(control('1899-12-31'))).toEqual({ birthDateTooOld: true });
+      expect(birthDateValidator(control('1900-01-01'))).toBeNull();
     });
 
     it('requires consent with an icon and text', () => {

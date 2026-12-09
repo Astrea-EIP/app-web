@@ -50,7 +50,10 @@ export function passwordStrengthValidator(control: AbstractControl): ValidationE
   return strong ? null : { weakPassword: true };
 }
 
-/** Date de naissance au format AAAA-MM-JJ, réelle et passée. */
+/** Première année de naissance acceptée. */
+export const BIRTH_YEAR_MIN = 1900;
+
+/** Date de naissance au format AAAA-MM-JJ, réelle, à partir de 1900 et passée. */
 export function birthDateValidator(control: AbstractControl): ValidationErrors | null {
   const value = String(control.value ?? '');
   if (value === '') return null;
@@ -60,7 +63,8 @@ export function birthDateValidator(control: AbstractControl): ValidationErrors |
   const date = new Date(year, month - 1, day);
   const real =
     date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
-  if (!real || year < 1900) return { birthDate: true };
+  if (!real) return { birthDate: true };
+  if (year < BIRTH_YEAR_MIN) return { birthDateTooOld: true };
   return date.getTime() <= Date.now() ? null : { birthDateFuture: true };
 }
 
@@ -169,6 +173,7 @@ export class Auth {
       case 'birthDate':
         if (errors['required']) return 'Indiquez votre date de naissance.';
         if (errors['birthDateFuture']) return 'La date de naissance doit être passée.';
+        if (errors['birthDateTooOld']) return `Indiquez une année à partir de ${BIRTH_YEAR_MIN}.`;
         return 'Utilisez le format JJ/MM/AAAA, par exemple 14/07/1990.';
       case 'consent':
         return 'Pour créer un compte, vous devez accepter ce traitement de vos données.';
