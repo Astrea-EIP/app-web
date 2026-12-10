@@ -16,5 +16,36 @@
     "fallbackName": "Mon compte",
     "mobilityProfile": "Mon profil de mobilité",
     "signOut": "Se déconnecter"
+  },
+  "map": {
+    "region": "Carte de l’itinéraire",
+    "title": "Carte",
+    "loading": "Chargement de la carte…",
+    "unavailable": "La carte n’a pas pu s’afficher sur cet appareil. Le trajet reste décrit ci-dessous.",
+    "controls": "Commandes de la carte",
+    "zoomIn": "Zoomer",
+    "zoomOut": "Dézoomer",
+    "fitRoute": "Voir tout le trajet",
+    "recenter": "Revenir sur Nantes",
+    "noRoute": "Carte centrée sur Nantes. Aucun itinéraire affiché : lancez un calcul pour voir le trajet.",
+    "canvasLabel": "Carte de l’itinéraire. Flèches : se déplacer. Plus et moins : zoomer.",
+    "toggleAttribution": "Afficher ou masquer les crédits",
+    "start": "Départ",
+    "end": "Arrivée"
+  },
+  "tripRoute": {
+    "summary": {
+      "distanceDuration": "Trajet de {{distance}}, durée estimée {{duration}}, de {{from}} à {{to}}.",
+      "distance": "Trajet de {{distance}}, de {{from}} à {{to}}.",
+      "points": "Trajet de {{count}} points, de {{from}} à {{to}}.",
+      "onePoint": "Trajet de 1 point, de {{from}} à {{to}}."
+    },
+    "units": {
+      "metres": "{{value}} m",
+      "kilometres": "{{value}} km",
+      "lessThanMinute": "moins d’une minute",
+      "minutes": "{{value}} min",
+      "hours": "{{hours}} h {{minutes}}"
+    }
   }
 }

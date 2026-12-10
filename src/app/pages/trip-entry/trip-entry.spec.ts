@@ -1,5 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { TranslateService } from '@ngx-translate/core';
+import { firstValueFrom } from 'rxjs';
+
+import { provideTestI18n } from '../../i18n/testing';
 
 import {
   ITINERARY_SERVICE,
@@ -9,6 +13,7 @@ import {
 } from '../../itinerary/itinerary.service';
 import { MAPLIBRE_LOADER } from '../../map/map-loader';
 import {
+  Translate,
   TripEntry,
   formatDistance,
   formatDuration,
@@ -36,6 +41,7 @@ describe('TripEntry', () => {
       imports: [TripEntry],
       providers: [
         provideRouter([]),
+        provideTestI18n(),
         { provide: ITINERARY_SERVICE, useValue: { compute } },
         // jsdom n'a pas WebGL : la carte reste « en chargement » (testée dans route-map.spec.ts).
         { provide: MAPLIBRE_LOADER, useValue: () => new Promise(() => {}) },
@@ -315,35 +321,53 @@ describe('TripEntry', () => {
 });
 
 describe('summarizeRoute', () => {
+  let t: Translate;
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({ providers: provideTestI18n() });
+    const translate = TestBed.inject(TranslateService);
+    await firstValueFrom(translate.use('fr'));
+    t = (key, params) => translate.instant(key, params);
+  });
+
   it('formats the coordinates in French with a semicolon between them', () => {
     expect(formatPoint({ lat: -33.8688, lng: 151.2093 })).toBe('(-33,8688 ; 151,2093)');
   });
 
   it('uses the singular for a single point', () => {
-    expect(summarizeRoute([{ lat: 1, lng: 2 }])).toBe('Trajet de 1 point, de (1 ; 2) à (1 ; 2).');
+    expect(summarizeRoute(t, [{ lat: 1, lng: 2 }])).toBe(
+      'Trajet de 1 point, de (1 ; 2) à (1 ; 2).',
+    );
+  });
+
+  it('counts the points when the API sends no distance', () => {
+    expect(
+      summarizeRoute(t, [
+        { lat: 1, lng: 2 },
+        { lat: 3, lng: 4 },
+      ]),
+    ).toBe('Trajet de 2 points, de (1 ; 2) à (3 ; 4).');
   });
 
   it('prefers the distance to the number of points, and adds the duration', () => {
-    expect(summarizeRoute([{ lat: 1, lng: 2 }], 850)).toBe(
+    expect(summarizeRoute(t, [{ lat: 1, lng: 2 }], 850)).toBe(
       'Trajet de 850 m, de (1 ; 2) à (1 ; 2).',
     );
-    expect(summarizeRoute([{ lat: 1, lng: 2 }], 850, 600)).toBe(
+    expect(summarizeRoute(t, [{ lat: 1, lng: 2 }], 850, 600)).toBe(
       'Trajet de 850 m, durée estimée 10 min, de (1 ; 2) à (1 ; 2).',
     );
   });
-});
 
-describe('formatDistance and formatDuration', () => {
   it('formats short and long distances', () => {
-    expect(formatDistance(42)).toBe('40 m');
-    expect(formatDistance(999)).toBe('1000 m');
-    expect(formatDistance(1000)).toBe('1 km');
-    expect(formatDistance(12_345)).toBe('12,3 km');
+    expect(formatDistance(t, 42)).toBe('40 m');
+    expect(formatDistance(t, 999)).toBe('1000 m');
+    expect(formatDistance(t, 1000)).toBe('1 km');
+    expect(formatDistance(t, 12_345)).toBe('12,3 km');
   });
 
   it('formats durations in minutes, then hours', () => {
-    expect(formatDuration(20)).toBe('moins d’une minute');
-    expect(formatDuration(899.6)).toBe('15 min');
-    expect(formatDuration(3900)).toBe('1 h 05');
+    expect(formatDuration(t, 20)).toBe('moins d’une minute');
+    expect(formatDuration(t, 899.6)).toBe('15 min');
+    expect(formatDuration(t, 3900)).toBe('1 h 05');
   });
 });

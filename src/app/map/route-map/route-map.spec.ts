@@ -1,6 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideTestI18n } from '../../i18n/testing';
 import { ItineraryPoint } from '../../itinerary/itinerary.service';
 import { DEFAULT_CENTER, MAPLIBRE_LOADER, MAP_STYLE_URL, MapLibreModule } from '../map-loader';
 import { MAP_LOAD_TIMEOUT_MS, RouteMap, routeBounds, routeFeature } from './route-map';
@@ -91,7 +92,7 @@ describe('RouteMap', () => {
     FakeMarker.all = [];
     await TestBed.configureTestingModule({
       imports: [Host],
-      providers: [{ provide: MAPLIBRE_LOADER, useValue: loader }],
+      providers: [provideTestI18n(), { provide: MAPLIBRE_LOADER, useValue: loader }],
     }).compileComponents();
     fixture = TestBed.createComponent(Host);
     el = fixture.nativeElement;

@@ -16,5 +16,36 @@
     "fallbackName": "My account",
     "mobilityProfile": "My mobility profile",
     "signOut": "Sign out"
+  },
+  "map": {
+    "region": "Route map",
+    "title": "Map",
+    "loading": "Loading the map…",
+    "unavailable": "The map could not be displayed on this device. The route is still described below.",
+    "controls": "Map controls",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "fitRoute": "Show the whole route",
+    "recenter": "Back to Nantes",
+    "noRoute": "Map centred on Nantes. No route shown: run a search to see the route.",
+    "canvasLabel": "Route map. Arrows: move. Plus and minus: zoom.",
+    "toggleAttribution": "Show or hide credits",
+    "start": "Start",
+    "end": "End"
+  },
+  "tripRoute": {
+    "summary": {
+      "distanceDuration": "Route of {{distance}}, estimated time {{duration}}, from {{from}} to {{to}}.",
+      "distance": "Route of {{distance}}, from {{from}} to {{to}}.",
+      "points": "Route of {{count}} points, from {{from}} to {{to}}.",
+      "onePoint": "Route of 1 point, from {{from}} to {{to}}."
+    },
+    "units": {
+      "metres": "{{value}} m",
+      "kilometres": "{{value}} km",
+      "lessThanMinute": "less than a minute",
+      "minutes": "{{value}} min",
+      "hours": "{{hours}} h {{minutes}}"
+    }
   }
 }

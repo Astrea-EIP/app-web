@@ -65,7 +65,7 @@
     <div class="trip__sr" aria-live="polite">{{ liveMessage() }}</div>
   </section>
 
-  <section class="trip__map" aria-label="Carte de l’itinéraire">
+  <section class="trip__map" [attr.aria-label]="'map.region' | translate">
     <app-route-map class="trip__route-map" [points]="routePoints()" [description]="summary()" />
 
     <!-- Zone présente avant le calcul : elle annonce l'erreur dès qu'elle s'affiche. -->

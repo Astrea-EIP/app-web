@@ -11,6 +11,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import type { GeoJSONSource, LngLatBoundsLike, Map as MapLibreMap, Marker } from 'maplibre-gl';
 
 /** Données GeoJSON acceptées par une source MapLibre (types de `geojson`, non importés ici). */
@@ -81,6 +82,7 @@ export function routeFeature(points: readonly ItineraryPoint[]): RouteFeature {
   selector: 'app-route-map',
   templateUrl: './route-map.html',
   styleUrl: './route-map.css',
+  imports: [TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RouteMap {
@@ -90,16 +92,12 @@ export class RouteMap {
   readonly description = input<string>('');
 
   private readonly loader = inject(MAPLIBRE_LOADER);
+  private readonly translate = inject(TranslateService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly canvasHost = viewChild.required<ElementRef<HTMLElement>>('canvas');
 
   protected readonly status = signal<MapStatus>('loading');
   protected readonly hasRoute = computed(() => this.points().length > 0);
-  protected readonly caption = computed(
-    () =>
-      this.description() ||
-      'Carte centrée sur Nantes. Aucun itinéraire affiché : lancez un calcul pour voir le trajet.',
-  );
 
   private map: MapLibreMap | null = null;
   private maplibre: MapLibreModule | null = null;
@@ -153,20 +151,15 @@ export class RouteMap {
         center: DEFAULT_CENTER,
         zoom: DEFAULT_ZOOM,
         attributionControl: { compact: false },
-        // Libellés des contrôles natifs (attribution, etc.) en français.
+        // Libellés des contrôles natifs (attribution, etc.) traduits.
         locale: {
-          'AttributionControl.ToggleAttribution': 'Afficher ou masquer les crédits',
-          'Map.Title': 'Carte',
+          'AttributionControl.ToggleAttribution': this.translate.instant('map.toggleAttribution'),
+          'Map.Title': this.translate.instant('map.title'),
         },
       });
       this.map = map;
       // La carte est focalisable (clavier natif de MapLibre) : on lui donne un nom explicite.
-      map
-        .getCanvas()
-        .setAttribute(
-          'aria-label',
-          'Carte de l’itinéraire. Flèches : se déplacer. Plus et moins : zoomer.',
-        );
+      map.getCanvas().setAttribute('aria-label', this.translate.instant('map.canvasLabel'));
       const timeout = setTimeout(() => this.giveUp('délai dépassé'), MAP_LOAD_TIMEOUT_MS);
       map.on('error', (event) => {
         console.warn('[map] erreur MapLibre', event.error?.message);
@@ -230,8 +223,8 @@ export class RouteMap {
 
     if (points.length === 0) return;
     this.markers = [
-      this.marker(maplibre, points[0], 'Départ', 'start'),
-      this.marker(maplibre, points[points.length - 1], 'Arrivée', 'end'),
+      this.marker(maplibre, points[0], this.translate.instant('map.start'), 'start'),
+      this.marker(maplibre, points[points.length - 1], this.translate.instant('map.end'), 'end'),
     ];
     this.recenter();
   }

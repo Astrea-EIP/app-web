@@ -3,24 +3,28 @@
     <div #canvas class="route-map__canvas"></div>
 
     @if (status() === 'loading') {
-      <p class="route-map__state">Chargement de la carte…</p>
+      <p class="route-map__state">{{ 'map.loading' | translate }}</p>
     }
     @if (status() === 'unavailable') {
-      <p class="route-map__state route-map__state--error">
-        La carte n’a pas pu s’afficher sur cet appareil. Le trajet reste décrit ci-dessous.
-      </p>
+      <p class="route-map__state route-map__state--error">{{ 'map.unavailable' | translate }}</p>
     }
 
     @if (status() === 'ready') {
-      <div class="route-map__controls" role="group" aria-label="Commandes de la carte">
-        <button class="route-map__control" type="button" (click)="zoomIn()">Zoomer</button>
-        <button class="route-map__control" type="button" (click)="zoomOut()">Dézoomer</button>
+      <div class="route-map__controls" role="group" [attr.aria-label]="'map.controls' | translate">
+        <button class="route-map__control" type="button" (click)="zoomIn()">
+          {{ 'map.zoomIn' | translate }}
+        </button>
+        <button class="route-map__control" type="button" (click)="zoomOut()">
+          {{ 'map.zoomOut' | translate }}
+        </button>
         <button class="route-map__control" type="button" (click)="recenter()">
-          {{ hasRoute() ? 'Voir tout le trajet' : 'Revenir sur Nantes' }}
+          {{ (hasRoute() ? 'map.fitRoute' : 'map.recenter') | translate }}
         </button>
       </div>
     }
   </div>
 
-  <figcaption id="route-map-caption" class="route-map__caption">{{ caption() }}</figcaption>
+  <figcaption id="route-map-caption" class="route-map__caption">
+    {{ description() || ('map.noRoute' | translate) }}
+  </figcaption>
 </figure>

@@ -22,6 +22,7 @@ import {
   ItineraryErrorKind,
   ItineraryPoint,
 } from '../../itinerary/itinerary.service';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { RouteMap } from '../../map/route-map/route-map';
 import { formatWidth, PROFILE_OPTIONS } from '../../profile/mobility-profile.models';
 import { MobilityProfileService } from '../../profile/mobility-profile.service';
@@ -66,19 +67,25 @@ export function formatPoint({ lat, lng }: ItineraryPoint): string {
 
 const KILOMETRES = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
 
+/** Traduction d'une clé de `public/i18n/<langue>.json` (`TranslateService.instant` en pratique). */
+export type Translate = (key: string, params?: Record<string, unknown>) => string;
+
 /** « 850 m », « 1,3 km ». */
-export function formatDistance(metres: number): string {
+export function formatDistance(t: Translate, metres: number): string {
   return metres < 1000
-    ? `${Math.round(metres / 10) * 10} m`
-    : `${KILOMETRES.format(metres / 1000)} km`;
+    ? t('tripRoute.units.metres', { value: Math.round(metres / 10) * 10 })
+    : t('tripRoute.units.kilometres', { value: KILOMETRES.format(metres / 1000) });
 }
 
 /** « moins d’une minute », « 15 min », « 1 h 05 ». */
-export function formatDuration(seconds: number): string {
+export function formatDuration(t: Translate, seconds: number): string {
   const minutes = Math.round(seconds / 60);
-  if (minutes < 1) return 'moins d’une minute';
-  if (minutes < 60) return `${minutes} min`;
-  return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`;
+  if (minutes < 1) return t('tripRoute.units.lessThanMinute');
+  if (minutes < 60) return t('tripRoute.units.minutes', { value: minutes });
+  return t('tripRoute.units.hours', {
+    hours: Math.floor(minutes / 60),
+    minutes: String(minutes % 60).padStart(2, '0'),
+  });
 }
 
 /**
@@ -87,16 +94,25 @@ export function formatDuration(seconds: number): string {
  * « Trajet de 42 points, de (…) à (…). »
  */
 export function summarizeRoute(
+  t: Translate,
   points: readonly ItineraryPoint[],
   distanceM?: number,
   durationS?: number,
 ): string {
-  const length =
-    distanceM !== undefined
-      ? formatDistance(distanceM)
-      : `${points.length} ${points.length > 1 ? 'points' : 'point'}`;
-  const duration = durationS !== undefined ? `, durée estimée ${formatDuration(durationS)}` : '';
-  return `Trajet de ${length}${duration}, de ${formatPoint(points[0])} à ${formatPoint(points[points.length - 1])}.`;
+  const ends = { from: formatPoint(points[0]), to: formatPoint(points[points.length - 1]) };
+  if (distanceM === undefined) {
+    return points.length > 1
+      ? t('tripRoute.summary.points', { count: points.length, ...ends })
+      : t('tripRoute.summary.onePoint', ends);
+  }
+  const distance = formatDistance(t, distanceM);
+  return durationS === undefined
+    ? t('tripRoute.summary.distance', { distance, ...ends })
+    : t('tripRoute.summary.distanceDuration', {
+        distance,
+        duration: formatDuration(t, durationS),
+        ...ends,
+      });
 }
 
 /** Référence d'erreur montrée au support : les 8 premiers caractères suffisent à la retrouver dans les journaux. */
@@ -110,13 +126,15 @@ export function notBlank(control: AbstractControl<string>): ValidationErrors | n
 }
 
 @Component({
-  imports: [ReactiveFormsModule, RouterLink, TextField, Button, Alert, RouteMap],
+  imports: [ReactiveFormsModule, RouterLink, TextField, Button, Alert, RouteMap, TranslatePipe],
   selector: 'app-trip-entry',
   styleUrl: './trip-entry.css',
   templateUrl: './trip-entry.html',
 })
 export class TripEntry {
   private readonly itinerary = inject(ITINERARY_SERVICE);
+  private readonly translate = inject(TranslateService);
+  private readonly t: Translate = (key, params) => this.translate.instant(key, params);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly mobilityProfile = inject(MobilityProfileService).profile;
@@ -148,7 +166,7 @@ export class TripEntry {
   protected readonly summary = computed(() => {
     const state = this.state();
     return state.status === 'success'
-      ? summarizeRoute(state.points, state.distanceM, state.durationS)
+      ? summarizeRoute(this.t, state.points, state.distanceM, state.durationS)
       : '';
   });
   /** Tracé affiché sur la carte : vide hors succès (la carte reste centrée sur Nantes). */
