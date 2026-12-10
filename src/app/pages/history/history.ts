@@ -1,5 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import {
   TripHistoryEntry,
@@ -13,7 +14,7 @@ import { Button } from '../../shared/button/button';
  * clic. Chaque trajet peut être retiré, et l'historique effacé.
  */
 @Component({
-  imports: [RouterLink, Button],
+  imports: [RouterLink, Button, TranslatePipe],
   selector: 'app-history',
   styleUrl: './history.css',
   templateUrl: './history.html',
@@ -21,6 +22,7 @@ import { Button } from '../../shared/button/button';
 export class History {
   private readonly history = inject(TripHistoryService);
   private readonly router = inject(Router);
+  private readonly translate = inject(TranslateService);
 
   protected readonly entries = this.history.entries;
   protected readonly formatSearchedAt = formatSearchedAt;
@@ -34,11 +36,16 @@ export class History {
 
   protected remove(entry: TripHistoryEntry): void {
     this.history.remove(entry);
-    this.status.set(`Trajet de ${entry.origin} à ${entry.destination} retiré de l’historique.`);
+    this.status.set(
+      this.translate.instant('history.removed', {
+        origin: entry.origin,
+        destination: entry.destination,
+      }),
+    );
   }
 
   protected clear(): void {
     this.history.clear();
-    this.status.set('Historique effacé.');
+    this.status.set(this.translate.instant('history.cleared'));
   }
 }

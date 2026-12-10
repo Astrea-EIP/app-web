@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { provideTestI18n } from '../../i18n/testing';
 
 import { TRIP_HISTORY_STORAGE, TripHistoryService } from '../../history/trip-history.service';
 import {
@@ -30,6 +31,7 @@ describe('TripEntry', () => {
     await TestBed.configureTestingModule({
       imports: [TripEntry],
       providers: [
+        provideTestI18n(),
         provideRouter([]),
         { provide: ITINERARY_SERVICE, useValue: { compute } },
         { provide: TRIP_HISTORY_STORAGE, useValue: null },
@@ -310,8 +312,11 @@ describe('TripEntry', () => {
         destination: 'Gare',
       });
       expect(recent()).toHaveLength(1);
-      expect(recent()[0].textContent!.replace(/\s+/g, ' ').trim()).toBe(
-        'Relancer le trajet de Mairie → à Gare',
+      expect(recent()[0].querySelector('.recent__hidden')!.textContent).toBe(
+        'Relancer le trajet de Mairie à Gare',
+      );
+      expect(recent()[0].querySelector('[aria-hidden="true"]')!.textContent!.trim()).toBe(
+        'Mairie → Gare',
       );
       expect(el.querySelector('a[href="/history"]')?.textContent).toContain('Voir tout');
     });

@@ -1,6 +1,6 @@
 @if (trips().length > 0) {
   <section class="recent" aria-labelledby="recent-trips-title">
-    <h2 id="recent-trips-title" class="recent__title">Trajets récents</h2>
+    <h2 id="recent-trips-title" class="recent__title">{{ 'recentTrips.title' | translate }}</h2>
     <ul class="recent__list">
       @for (trip of trips(); track trip.origin + '→' + trip.destination) {
         <li>
@@ -10,13 +10,15 @@
             [disabled]="disabled()"
             (click)="relaunch.emit(trip)"
           >
-            <span class="recent__hidden">Relancer le trajet de </span>{{ trip.origin
-            }}<span aria-hidden="true"> → </span><span class="recent__hidden"> à </span
-            >{{ trip.destination }}
+            <span class="recent__hidden">{{
+              'recentTrips.relaunchTrip'
+                | translate: { origin: trip.origin, destination: trip.destination }
+            }}</span>
+            <span aria-hidden="true">{{ trip.origin }} → {{ trip.destination }}</span>
           </button>
         </li>
       }
     </ul>
-    <a class="recent__link" routerLink="/history">Voir tout l’historique</a>
+    <a class="recent__link" routerLink="/history">{{ 'recentTrips.seeAll' | translate }}</a>
   </section>
 }

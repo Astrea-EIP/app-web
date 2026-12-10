@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { provideTestI18n } from '../../i18n/testing';
 
 import { TRIP_HISTORY_STORAGE, TripHistoryService } from '../../history/trip-history.service';
 import { History } from './history';
@@ -12,7 +13,11 @@ describe('History', () => {
   async function setup(trips: [string, string][] = []) {
     TestBed.configureTestingModule({
       imports: [History],
-      providers: [provideRouter([]), { provide: TRIP_HISTORY_STORAGE, useValue: null }],
+      providers: [
+        provideRouter([]),
+        provideTestI18n(),
+        { provide: TRIP_HISTORY_STORAGE, useValue: null },
+      ],
     });
     history = TestBed.inject(TripHistoryService);
     trips.forEach(([origin, destination]) => history.record(origin, destination));
@@ -37,22 +42,24 @@ describe('History', () => {
       ['Mairie', 'Gare'],
       ['Maison', 'Médiathèque'],
     ]);
-    const routes = items().map((li) =>
-      li.querySelector('.history__route')!.textContent!.replace(/\s+/g, ' ').trim(),
+    const spoken = items().map(
+      (li) => li.querySelector('.history__route .history__sr')!.textContent,
     );
-    expect(routes).toEqual(['De Maison → à Médiathèque', 'De Mairie → à Gare']);
+    const shown = items().map((li) =>
+      li.querySelector('.history__route [aria-hidden="true"]')!.textContent!.trim(),
+    );
+    expect(spoken).toEqual(['De Maison à Médiathèque', 'De Mairie à Gare']);
+    expect(shown).toEqual(['Maison → Médiathèque', 'Mairie → Gare']);
     expect(items()[0].textContent).toContain('Dernière recherche :');
   });
 
   it('names each button with its trip for screen readers', async () => {
     await setup([['Mairie', 'Gare']]);
     const [relaunch, remove] = items()[0].querySelectorAll('button');
-    expect(relaunch.textContent!.replace(/\s+/g, ' ').trim()).toBe(
-      'Relancer le trajet de Mairie à Gare',
-    );
-    expect(remove.textContent!.replace(/\s+/g, ' ').trim()).toBe(
-      'Retirer le trajet de Mairie à Gare',
-    );
+    expect(relaunch.textContent!.trim()).toBe('Relancer');
+    expect(relaunch.getAttribute('aria-label')).toBe('Relancer le trajet de Mairie à Gare');
+    expect(remove.textContent!.trim()).toBe('Retirer');
+    expect(remove.getAttribute('aria-label')).toBe('Retirer le trajet de Mairie à Gare');
   });
 
   it('relaunches a trip on the itinerary page in one click', async () => {
