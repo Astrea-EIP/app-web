@@ -47,5 +47,17 @@
       "minutes": "{{value}} min",
       "hours": "{{hours}} h {{minutes}}"
     }
+  },
+  "myPosition": {
+    "use": "Utiliser ma position",
+    "locating": "Recherche de votre position…",
+    "errorTitle": "Nous ne trouvons pas votre position",
+    "denied": "Autorisez la localisation dans les réglages de votre navigateur, ou saisissez votre point de départ.",
+    "unavailable": "Votre position n’a pas pu être déterminée (signal faible ou délai dépassé). Réessayez, ou saisissez votre point de départ.",
+    "typeAddress": "Saisir une adresse"
+  },
+  "tripForm": {
+    "addressHint": "Adresse avec la ville, par exemple « Place Royale, Nantes », ou « lat,lng ».",
+    "positionHint": "Votre position actuelle, à {{accuracy}} m près."
   }
 }

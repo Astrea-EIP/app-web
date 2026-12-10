@@ -47,5 +47,17 @@
       "minutes": "{{value}} min",
       "hours": "{{hours}} h {{minutes}}"
     }
+  },
+  "myPosition": {
+    "use": "Use my location",
+    "locating": "Finding your location…",
+    "errorTitle": "We can’t find your location",
+    "denied": "Allow location access in your browser settings, or type your starting point.",
+    "unavailable": "Your location could not be determined (weak signal or timeout). Try again, or type your starting point.",
+    "typeAddress": "Type an address"
+  },
+  "tripForm": {
+    "addressHint": "Address with the city, for example “Place Royale, Nantes”, or “lat,lng”.",
+    "positionHint": "Your current location, accurate to {{accuracy}} m."
   }
 }

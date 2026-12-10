@@ -15,6 +15,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
 
 import {
   ITINERARY_SERVICE,
@@ -23,6 +24,8 @@ import {
   ItineraryPoint,
 } from '../../itinerary/itinerary.service';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { DevicePosition, toLatLng } from '../../geolocation/geolocation';
+import { MyPosition } from '../../geolocation/my-position/my-position';
 import { RouteMap } from '../../map/route-map/route-map';
 import { formatWidth, PROFILE_OPTIONS } from '../../profile/mobility-profile.models';
 import { MobilityProfileService } from '../../profile/mobility-profile.service';
@@ -126,7 +129,16 @@ export function notBlank(control: AbstractControl<string>): ValidationErrors | n
 }
 
 @Component({
-  imports: [ReactiveFormsModule, RouterLink, TextField, Button, Alert, RouteMap, TranslatePipe],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    TextField,
+    Button,
+    Alert,
+    RouteMap,
+    MyPosition,
+    TranslatePipe,
+  ],
   selector: 'app-trip-entry',
   styleUrl: './trip-entry.css',
   templateUrl: './trip-entry.html',
@@ -155,6 +167,16 @@ export class TripEntry {
   });
 
   protected readonly state = signal<TripEntryState>({ status: 'idle' });
+  /** Dernière position donnée par « Utiliser ma position » (#13). */
+  protected readonly located = signal<DevicePosition | null>(null);
+  private readonly originValue = toSignal(this.form.controls.origin.valueChanges, {
+    initialValue: '',
+  });
+  /** Le départ est encore la position de l'appareil (pas modifié à la main depuis). */
+  protected readonly positionUsed = computed(() => {
+    const position = this.located();
+    return position !== null && this.originValue() === toLatLng(position);
+  });
   private readonly submitted = signal(false);
 
   protected readonly loading = computed(() => this.state().status === 'loading');
@@ -268,13 +290,20 @@ export class TripEntry {
     );
   }
 
+  /** « Utiliser ma position » : le départ devient la position de l'appareil, en « lat,lng ». */
+  protected useMyPosition(position: DevicePosition): void {
+    this.located.set(position);
+    this.form.controls.origin.setValue(toLatLng(position));
+    this.form.controls.origin.markAsDirty();
+  }
+
   /** « Modifier la recherche » : ramène le focus sur le départ. */
   protected editSearch(): void {
     this.state.set({ status: 'idle' });
     this.focusField('origin');
   }
 
-  private focusField(field: Field): void {
+  protected focusField(field: Field): void {
     const index = field === 'origin' ? 0 : 1;
     // Après le rendu : le champ passe à l'état erreur, le focus fait annoncer son message.
     setTimeout(() => {

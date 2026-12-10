@@ -11,6 +11,7 @@ import {
   ItineraryRequest,
   ItineraryResult,
 } from '../../itinerary/itinerary.service';
+import { GEOLOCATION } from '../../geolocation/geolocation';
 import { MAPLIBRE_LOADER } from '../../map/map-loader';
 import {
   Translate,
@@ -35,6 +36,7 @@ describe('TripEntry', () => {
   async function setup(
     impl: (request: ItineraryRequest) => Promise<ItineraryResult> = () =>
       Promise.resolve({ points: POINTS }),
+    geolocation: Geolocation | null = null,
   ) {
     compute = vi.fn(impl);
     await TestBed.configureTestingModule({
@@ -45,6 +47,7 @@ describe('TripEntry', () => {
         { provide: ITINERARY_SERVICE, useValue: { compute } },
         // jsdom n'a pas WebGL : la carte reste « en chargement » (testée dans route-map.spec.ts).
         { provide: MAPLIBRE_LOADER, useValue: () => new Promise(() => {}) },
+        { provide: GEOLOCATION, useValue: geolocation },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(TripEntry);
@@ -67,6 +70,36 @@ describe('TripEntry', () => {
     await fixture.whenStable();
     fixture.detectChanges();
   }
+
+  it('uses the device position as the departure (#13)', async () => {
+    const geolocation = {
+      getCurrentPosition: (ok: PositionCallback) =>
+        ok({
+          coords: { latitude: 47.2183712, longitude: -1.5536, accuracy: 12 },
+        } as GeolocationPosition),
+    } as unknown as Geolocation;
+    await setup(undefined, geolocation);
+    expect(el.textContent).toContain('Place Royale, Nantes');
+    [...el.querySelectorAll('button')]
+      .find((b) => b.textContent!.includes('Utiliser ma position'))!
+      .click();
+    await fixture.whenStable();
+    expect(inputs()[0].value).toBe('47.21837,-1.5536');
+    expect(el.textContent).toContain('Votre position actuelle, à 12 m près.');
+    inputs()[1].value = 'Gare';
+    inputs()[1].dispatchEvent(new Event('input'));
+    await submit();
+    expect(compute).toHaveBeenCalledWith({ origin: '47.21837,-1.5536', destination: 'Gare' });
+    inputs()[0].value = 'Mairie';
+    inputs()[0].dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(el.textContent).not.toContain('Votre position actuelle');
+  });
+
+  it('hides the position button when the browser has no geolocation', async () => {
+    await setup();
+    expect(el.textContent).not.toContain('Utiliser ma position');
+  });
 
   it('renders the departure and arrival fields, the profile link and the submit button', async () => {
     await setup();

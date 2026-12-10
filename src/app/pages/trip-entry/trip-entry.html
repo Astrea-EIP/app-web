@@ -13,14 +13,25 @@
         formControlName="origin"
         autocomplete="off"
         placeholder="Adresse ou « lat,lng »"
+        [hint]="
+          positionUsed()
+            ? ('tripForm.positionHint' | translate: { accuracy: located()?.accuracyM })
+            : ('tripForm.addressHint' | translate)
+        "
         [required]="true"
         [error]="fieldError('origin')"
+      />
+      <app-my-position
+        [disabled]="loading()"
+        (located)="useMyPosition($event)"
+        (typeAddress)="focusField('origin')"
       />
       <app-text-field
         label="Arrivée"
         formControlName="destination"
         autocomplete="off"
         placeholder="Adresse ou « lat,lng »"
+        [hint]="'tripForm.addressHint' | translate"
         [required]="true"
         [error]="fieldError('destination')"
       />
