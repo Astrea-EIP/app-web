@@ -60,9 +60,9 @@ describe('Layout', () => {
     expect($('main#contenu')).toBeTruthy();
   });
 
-  it('affiche la navigation principale traduite, sans Carte ni Historique', () => {
-    expect(texts('.top-nav a')).toEqual(['Itinéraire', 'Profil de mobilité']);
-    expect(texts('.bottom-nav .bottom-nav__label')).toEqual(['Itinéraire', 'Profil']);
+  it('affiche la navigation principale traduite, avec Historique et sans Carte', () => {
+    expect(texts('.top-nav a')).toEqual(['Itinéraire', 'Historique', 'Profil de mobilité']);
+    expect(texts('.bottom-nav .bottom-nav__label')).toEqual(['Itinéraire', 'Historique', 'Profil']);
     const navs = Array.from(root.querySelectorAll('nav'), (n) => n.getAttribute('aria-label'));
     expect(navs).toEqual(['Navigation principale', 'Navigation principale']);
   });

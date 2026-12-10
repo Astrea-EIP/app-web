@@ -1,0 +1,62 @@
+<section class="history" aria-labelledby="history-title">
+  <h1 id="history-title" class="history__title">{{ 'history.title' | translate }}</h1>
+  <p class="history__lead">{{ 'history.lead' | translate }}</p>
+
+  @if (entries().length > 0) {
+    <ul class="history__list">
+      @for (entry of entries(); track entry.origin + '→' + entry.destination) {
+        <li class="history__item">
+          <div class="history__trip">
+            <p class="history__route">
+              <span class="history__sr">{{
+                'history.route'
+                  | translate: { origin: entry.origin, destination: entry.destination }
+              }}</span>
+              <span aria-hidden="true">{{ entry.origin }} → {{ entry.destination }}</span>
+            </p>
+            <p class="history__date">
+              {{ 'history.lastSearch' | translate: { date: formatSearchedAt(entry.searchedAt) } }}
+            </p>
+          </div>
+          <div class="history__actions">
+            <button
+              appButton
+              type="button"
+              [attr.aria-label]="
+                'history.relaunchTrip'
+                  | translate: { origin: entry.origin, destination: entry.destination }
+              "
+              (click)="relaunch(entry)"
+            >
+              {{ 'history.relaunch' | translate }}
+            </button>
+            <button
+              appButton
+              type="button"
+              variant="secondary"
+              [attr.aria-label]="
+                'history.removeTrip'
+                  | translate: { origin: entry.origin, destination: entry.destination }
+              "
+              (click)="remove(entry)"
+            >
+              {{ 'history.remove' | translate }}
+            </button>
+          </div>
+        </li>
+      }
+    </ul>
+    <p class="history__note">{{ 'history.note' | translate }}</p>
+    <button class="history__clear" type="button" (click)="clear()">
+      {{ 'history.clear' | translate }}
+    </button>
+  } @else {
+    <div class="history__empty">
+      <p class="history__empty-title">{{ 'history.emptyTitle' | translate }}</p>
+      <p>{{ 'history.emptyText' | translate }}</p>
+      <a appButton routerLink="/trip-entry">{{ 'history.emptyAction' | translate }}</a>
+    </div>
+  }
+
+  <div class="history__sr" aria-live="polite">{{ status() }}</div>
+</section>

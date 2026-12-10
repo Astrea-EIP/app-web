@@ -16,5 +16,27 @@
     "fallbackName": "My account",
     "mobilityProfile": "My mobility profile",
     "signOut": "Sign out"
+  },
+  "history": {
+    "title": "History",
+    "lead": "Your latest routes computed on this device. Run one again in one click, with your current mobility profile.",
+    "route": "From {{origin}} to {{destination}}",
+    "lastSearch": "Last search: {{date}}",
+    "relaunch": "Run again",
+    "relaunchTrip": "Run the route from {{origin}} to {{destination}} again",
+    "remove": "Remove",
+    "removeTrip": "Remove the route from {{origin}} to {{destination}}",
+    "note": "The history stays in this browser: it is never sent anywhere. Clear it if you use a shared device.",
+    "clear": "Clear history",
+    "emptyTitle": "No routes yet",
+    "emptyText": "The routes you compute will appear here.",
+    "emptyAction": "Plan a route",
+    "removed": "Route from {{origin}} to {{destination}} removed from history.",
+    "cleared": "History cleared."
+  },
+  "recentTrips": {
+    "title": "Recent routes",
+    "relaunchTrip": "Run the route from {{origin}} to {{destination}} again",
+    "seeAll": "See the whole history"
   }
 }

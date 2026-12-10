@@ -36,7 +36,7 @@ interface NavLink {
  * - ≥ 768 px : en-tête avec la marque, la navigation principale et le compte (ou « Se connecter »).
  * - < 768 px : en-tête compact et barre de navigation en bas de l'écran.
  * - « Carte » n'est plus un onglet : la carte fait partie de l'écran Itinéraire.
- * - « Historique » est masqué tant que la fonction n'existe pas côté API (la route reste).
+ * - « Historique » liste les trajets gardés sur cet appareil (#18, décision 0008).
  */
 @Component({
   imports: [RouterLink, RouterLinkActive, RouterOutlet, TranslatePipe],
@@ -66,6 +66,12 @@ export class Layout {
       labelKey: 'nav.tripEntry',
       shortLabelKey: 'nav.tripEntry',
       icon: 'route',
+    },
+    {
+      path: '/history',
+      labelKey: 'nav.history',
+      shortLabelKey: 'nav.history',
+      icon: 'history',
     },
     {
       path: '/profile',

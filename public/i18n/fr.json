@@ -16,5 +16,27 @@
     "fallbackName": "Mon compte",
     "mobilityProfile": "Mon profil de mobilité",
     "signOut": "Se déconnecter"
+  },
+  "history": {
+    "title": "Historique",
+    "lead": "Vos derniers trajets calculés sur cet appareil. Relancez-en un en un clic, avec votre profil de mobilité actuel.",
+    "route": "De {{origin}} à {{destination}}",
+    "lastSearch": "Dernière recherche : {{date}}",
+    "relaunch": "Relancer",
+    "relaunchTrip": "Relancer le trajet de {{origin}} à {{destination}}",
+    "remove": "Retirer",
+    "removeTrip": "Retirer le trajet de {{origin}} à {{destination}}",
+    "note": "L’historique reste dans ce navigateur : il n’est envoyé nulle part. Effacez-le si vous utilisez un appareil partagé.",
+    "clear": "Effacer l’historique",
+    "emptyTitle": "Aucun trajet pour l’instant",
+    "emptyText": "Les trajets que vous calculez apparaîtront ici.",
+    "emptyAction": "Calculer un itinéraire",
+    "removed": "Trajet de {{origin}} à {{destination}} retiré de l’historique.",
+    "cleared": "Historique effacé."
+  },
+  "recentTrips": {
+    "title": "Trajets récents",
+    "relaunchTrip": "Relancer le trajet de {{origin}} à {{destination}}",
+    "seeAll": "Voir tout l’historique"
   }
 }
