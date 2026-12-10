@@ -1,0 +1,119 @@
+:host {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.route-map {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  margin: 0;
+  min-height: 0;
+}
+
+.route-map__frame {
+  position: relative;
+  flex: 1;
+  min-height: 320px;
+  background: var(--color-map);
+}
+
+.route-map__canvas {
+  position: absolute;
+  inset: 0;
+}
+
+/* Focus visible sur la carte elle-même (navigation au clavier de MapLibre). */
+:host ::ng-deep .route-map__canvas .maplibregl-canvas:focus-visible {
+  outline: 3px solid var(--color-tertiary);
+  outline-offset: -3px;
+}
+
+.route-map__state {
+  position: absolute;
+  top: var(--spacing-md);
+  left: var(--spacing-md);
+  right: var(--spacing-md);
+  margin: 0;
+  padding: var(--spacing-sm) var(--spacing-12);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md, 10px);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.route-map__state--error {
+  border-color: var(--color-error-border);
+}
+
+/* En bas à gauche : les messages d'erreur s'affichent en haut de la carte, les crédits en bas à droite. */
+.route-map__controls {
+  position: absolute;
+  left: var(--spacing-md);
+  bottom: var(--spacing-lg);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-sm);
+}
+
+.route-map__control {
+  min-height: 44px;
+  padding: 0 var(--spacing-md);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md, 10px);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.route-map__control:hover {
+  background: var(--color-page);
+}
+
+.route-map__control:focus-visible {
+  outline: 3px solid var(--color-tertiary);
+  outline-offset: 2px;
+}
+
+.route-map__caption {
+  padding: var(--spacing-sm) var(--spacing-md);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* Repères Départ / Arrivée : texte sur fond « -strong », contraste AA avec le texte blanc. */
+:host ::ng-deep .route-map__pin {
+  display: inline-block;
+  padding: 2px var(--spacing-sm);
+  border: 2px solid var(--color-surface);
+  border-radius: var(--radius-md, 10px);
+  color: var(--color-surface);
+  font-family: var(--font-family-body);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+:host ::ng-deep .route-map__pin--start {
+  background: var(--color-primary-strong);
+}
+
+:host ::ng-deep .route-map__pin--end {
+  background: var(--color-accent-strong);
+}
+
+@media (max-width: 900px) {
+  .route-map__control {
+    min-height: 48px;
+  }
+}

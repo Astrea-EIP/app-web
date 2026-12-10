@@ -1,0 +1,25 @@
+@if (supported) {
+  <button
+    appButton
+    type="button"
+    variant="secondary"
+    class="my-position__button"
+    [loading]="state() === 'locating'"
+    [disabled]="disabled()"
+    (click)="locate()"
+  >
+    {{ (state() === 'locating' ? 'myPosition.locating' : 'myPosition.use') | translate }}
+  </button>
+
+  <!-- Présente avant l'échec : le message est annoncé dès qu'il s'affiche. -->
+  <div class="my-position__errors" role="alert">
+    @if (state() === 'denied' || state() === 'unavailable') {
+      <app-alert tone="error" [title]="'myPosition.errorTitle' | translate" [live]="false">
+        {{ (state() === 'denied' ? 'myPosition.denied' : 'myPosition.unavailable') | translate }}
+      </app-alert>
+      <button appButton type="button" variant="secondary" (click)="chooseAddress()">
+        {{ 'myPosition.typeAddress' | translate }}
+      </button>
+    }
+  </div>
+}

@@ -13,14 +13,25 @@
         formControlName="origin"
         autocomplete="off"
         placeholder="Adresse ou « lat,lng »"
+        [hint]="
+          positionUsed()
+            ? ('tripForm.positionHint' | translate: { accuracy: located()?.accuracyM })
+            : ('tripForm.addressHint' | translate)
+        "
         [required]="true"
         [error]="fieldError('origin')"
+      />
+      <app-my-position
+        [disabled]="loading()"
+        (located)="useMyPosition($event)"
+        (typeAddress)="focusField('origin')"
       />
       <app-text-field
         label="Arrivée"
         formControlName="destination"
         autocomplete="off"
         placeholder="Adresse ou « lat,lng »"
+        [hint]="'tripForm.addressHint' | translate"
         [required]="true"
         [error]="fieldError('destination')"
       />
@@ -65,39 +76,8 @@
     <div class="trip__sr" aria-live="polite">{{ liveMessage() }}</div>
   </section>
 
-  <section class="trip__map" aria-label="Aperçu de la carte">
-    <!-- Illustration statique : ce n'est PAS une carte interactive (voir docs/decisions/0002). -->
-    <svg
-      class="trip__map-art"
-      viewBox="0 0 960 952"
-      preserveAspectRatio="xMidYMid slice"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <g class="trip__block">
-        <rect x="40" y="40" width="260" height="200" rx="8" />
-        <rect x="340" y="40" width="200" height="200" rx="8" />
-        <rect x="600" y="60" width="320" height="160" rx="8" />
-        <rect x="40" y="280" width="260" height="180" rx="8" />
-        <rect x="340" y="280" width="200" height="140" rx="8" />
-        <rect x="600" y="280" width="320" height="220" rx="8" />
-        <rect x="40" y="540" width="260" height="200" rx="8" />
-        <rect x="340" y="470" width="200" height="250" rx="8" />
-        <rect x="600" y="540" width="320" height="180" rx="8" />
-        <rect x="40" y="780" width="500" height="140" rx="8" />
-        <rect x="600" y="760" width="320" height="160" rx="8" />
-      </g>
-      <g class="trip__road">
-        <rect x="0" y="250" width="960" height="16" />
-        <rect x="0" y="460" width="960" height="16" />
-        <rect x="0" y="740" width="960" height="16" />
-        <rect x="310" y="0" width="16" height="952" />
-        <rect x="550" y="0" width="16" height="952" />
-      </g>
-    </svg>
-    <p class="trip__map-note">
-      Aperçu illustratif : la carte interactive n’est pas encore disponible.
-    </p>
+  <section class="trip__map" [attr.aria-label]="'map.region' | translate">
+    <app-route-map class="trip__route-map" [points]="routePoints()" [description]="summary()" />
 
     <!-- Zone présente avant le calcul : elle annonce l'erreur dès qu'elle s'affiche. -->
     <div class="trip__errors" role="alert">

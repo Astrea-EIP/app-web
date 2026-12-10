@@ -1,5 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { TranslateService } from '@ngx-translate/core';
+import { firstValueFrom } from 'rxjs';
+
+import { provideTestI18n } from '../../i18n/testing';
 
 import {
   ITINERARY_SERVICE,
@@ -7,7 +11,16 @@ import {
   ItineraryRequest,
   ItineraryResult,
 } from '../../itinerary/itinerary.service';
-import { TripEntry, formatPoint, summarizeRoute } from './trip-entry';
+import { GEOLOCATION } from '../../geolocation/geolocation';
+import { MAPLIBRE_LOADER } from '../../map/map-loader';
+import {
+  Translate,
+  TripEntry,
+  formatDistance,
+  formatDuration,
+  formatPoint,
+  summarizeRoute,
+} from './trip-entry';
 
 const POINTS = [
   { lat: 48.8566, lng: 2.3522 },
@@ -23,11 +36,19 @@ describe('TripEntry', () => {
   async function setup(
     impl: (request: ItineraryRequest) => Promise<ItineraryResult> = () =>
       Promise.resolve({ points: POINTS }),
+    geolocation: Geolocation | null = null,
   ) {
     compute = vi.fn(impl);
     await TestBed.configureTestingModule({
       imports: [TripEntry],
-      providers: [provideRouter([]), { provide: ITINERARY_SERVICE, useValue: { compute } }],
+      providers: [
+        provideRouter([]),
+        provideTestI18n(),
+        { provide: ITINERARY_SERVICE, useValue: { compute } },
+        // jsdom n'a pas WebGL : la carte reste « en chargement » (testée dans route-map.spec.ts).
+        { provide: MAPLIBRE_LOADER, useValue: () => new Promise(() => {}) },
+        { provide: GEOLOCATION, useValue: geolocation },
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(TripEntry);
     el = fixture.nativeElement;
@@ -50,6 +71,36 @@ describe('TripEntry', () => {
     fixture.detectChanges();
   }
 
+  it('uses the device position as the departure (#13)', async () => {
+    const geolocation = {
+      getCurrentPosition: (ok: PositionCallback) =>
+        ok({
+          coords: { latitude: 47.2183712, longitude: -1.5536, accuracy: 12 },
+        } as GeolocationPosition),
+    } as unknown as Geolocation;
+    await setup(undefined, geolocation);
+    expect(el.textContent).toContain('Place Royale, Nantes');
+    [...el.querySelectorAll('button')]
+      .find((b) => b.textContent!.includes('Utiliser ma position'))!
+      .click();
+    await fixture.whenStable();
+    expect(inputs()[0].value).toBe('47.21837,-1.5536');
+    expect(el.textContent).toContain('Votre position actuelle, à 12 m près.');
+    inputs()[1].value = 'Gare';
+    inputs()[1].dispatchEvent(new Event('input'));
+    await submit();
+    expect(compute).toHaveBeenCalledWith({ origin: '47.21837,-1.5536', destination: 'Gare' });
+    inputs()[0].value = 'Mairie';
+    inputs()[0].dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(el.textContent).not.toContain('Votre position actuelle');
+  });
+
+  it('hides the position button when the browser has no geolocation', async () => {
+    await setup();
+    expect(el.textContent).not.toContain('Utiliser ma position');
+  });
+
   it('renders the departure and arrival fields, the profile link and the submit button', async () => {
     await setup();
     expect(el.textContent).toContain('Départ');
@@ -58,7 +109,8 @@ describe('TripEntry', () => {
     expect(el.querySelector('button[type="submit"]')?.textContent).toContain(
       'Calculer l’itinéraire',
     );
-    expect(el.textContent).toContain('n’est pas encore disponible');
+    expect(el.querySelector('app-route-map')).not.toBeNull();
+    expect(el.textContent).toContain('Carte centrée sur Nantes. Aucun itinéraire affiché');
   });
 
   it('requires both fields and does not call the service', async () => {
@@ -88,9 +140,20 @@ describe('TripEntry', () => {
     expect(el.textContent).toContain(
       'Trajet de 3 points, de (48,8566 ; 2,3522) à (48,8606 ; 2,3376).',
     );
-    // Le tracé de l'aperçu est illustratif : il ne doit pas passer pour le trajet calculé.
-    expect(el.querySelector('.trip__route')).toBeNull();
-    expect(el.querySelector('.trip__pin')).toBeNull();
+    // Le même texte sert d'alternative textuelle à la carte.
+    expect(el.querySelector('.route-map__caption')?.textContent).toContain(
+      'Trajet de 3 points, de (48,8566 ; 2,3522) à (48,8606 ; 2,3376).',
+    );
+  });
+
+  it('shows the distance and estimated duration when the API returns them', async () => {
+    await setup(() => Promise.resolve({ points: POINTS, distanceM: 1250.4, durationS: 900 }));
+    await fill('A', 'B');
+    await submit();
+    const text =
+      'Trajet de 1,3 km, durée estimée 15 min, de (48,8566 ; 2,3522) à (48,8606 ; 2,3376).';
+    expect(el.querySelector('.trip__results')?.textContent).toContain(text);
+    expect(el.querySelector('.route-map__caption')?.textContent).toContain(text);
   });
 
   it('says that the engine does not use the mobility profile yet', async () => {
@@ -291,11 +354,53 @@ describe('TripEntry', () => {
 });
 
 describe('summarizeRoute', () => {
+  let t: Translate;
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({ providers: provideTestI18n() });
+    const translate = TestBed.inject(TranslateService);
+    await firstValueFrom(translate.use('fr'));
+    t = (key, params) => translate.instant(key, params);
+  });
+
   it('formats the coordinates in French with a semicolon between them', () => {
     expect(formatPoint({ lat: -33.8688, lng: 151.2093 })).toBe('(-33,8688 ; 151,2093)');
   });
 
   it('uses the singular for a single point', () => {
-    expect(summarizeRoute([{ lat: 1, lng: 2 }])).toBe('Trajet de 1 point, de (1 ; 2) à (1 ; 2).');
+    expect(summarizeRoute(t, [{ lat: 1, lng: 2 }])).toBe(
+      'Trajet de 1 point, de (1 ; 2) à (1 ; 2).',
+    );
+  });
+
+  it('counts the points when the API sends no distance', () => {
+    expect(
+      summarizeRoute(t, [
+        { lat: 1, lng: 2 },
+        { lat: 3, lng: 4 },
+      ]),
+    ).toBe('Trajet de 2 points, de (1 ; 2) à (3 ; 4).');
+  });
+
+  it('prefers the distance to the number of points, and adds the duration', () => {
+    expect(summarizeRoute(t, [{ lat: 1, lng: 2 }], 850)).toBe(
+      'Trajet de 850 m, de (1 ; 2) à (1 ; 2).',
+    );
+    expect(summarizeRoute(t, [{ lat: 1, lng: 2 }], 850, 600)).toBe(
+      'Trajet de 850 m, durée estimée 10 min, de (1 ; 2) à (1 ; 2).',
+    );
+  });
+
+  it('formats short and long distances', () => {
+    expect(formatDistance(t, 42)).toBe('40 m');
+    expect(formatDistance(t, 999)).toBe('1000 m');
+    expect(formatDistance(t, 1000)).toBe('1 km');
+    expect(formatDistance(t, 12_345)).toBe('12,3 km');
+  });
+
+  it('formats durations in minutes, then hours', () => {
+    expect(formatDuration(t, 20)).toBe('moins d’une minute');
+    expect(formatDuration(t, 899.6)).toBe('15 min');
+    expect(formatDuration(t, 3900)).toBe('1 h 05');
   });
 });

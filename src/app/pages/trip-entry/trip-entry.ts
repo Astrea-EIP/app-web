@@ -15,6 +15,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
 
 import {
   ITINERARY_SERVICE,
@@ -22,6 +23,10 @@ import {
   ItineraryErrorKind,
   ItineraryPoint,
 } from '../../itinerary/itinerary.service';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { DevicePosition, toLatLng } from '../../geolocation/geolocation';
+import { MyPosition } from '../../geolocation/my-position/my-position';
+import { RouteMap } from '../../map/route-map/route-map';
 import { formatWidth, PROFILE_OPTIONS } from '../../profile/mobility-profile.models';
 import { MobilityProfileService } from '../../profile/mobility-profile.service';
 import { Alert } from '../../shared/alert/alert';
@@ -33,10 +38,12 @@ type Field = 'origin' | 'destination';
 export type TripEntryState =
   | { readonly status: 'idle' }
   | { readonly status: 'loading' }
-  /** Les points restent en mémoire de la page pour la future carte (#13). */
+  /** Les points sont tracés sur la carte (#13). */
   | {
       readonly status: 'success';
       readonly points: readonly ItineraryPoint[];
+      readonly distanceM?: number;
+      readonly durationS?: number;
       /** La session du compte a expiré (401) : le trajet a été calculé sans le compte. */
       readonly sessionExpired: boolean;
     }
@@ -61,10 +68,54 @@ export function formatPoint({ lat, lng }: ItineraryPoint): string {
   return `(${COORDINATE.format(lat)} ; ${COORDINATE.format(lng)})`;
 }
 
-/** « Trajet de 42 points, de (…) à (…). » */
-export function summarizeRoute(points: readonly ItineraryPoint[]): string {
-  const count = `${points.length} ${points.length > 1 ? 'points' : 'point'}`;
-  return `Trajet de ${count}, de ${formatPoint(points[0])} à ${formatPoint(points[points.length - 1])}.`;
+const KILOMETRES = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
+
+/** Traduction d'une clé de `public/i18n/<langue>.json` (`TranslateService.instant` en pratique). */
+export type Translate = (key: string, params?: Record<string, unknown>) => string;
+
+/** « 850 m », « 1,3 km ». */
+export function formatDistance(t: Translate, metres: number): string {
+  return metres < 1000
+    ? t('tripRoute.units.metres', { value: Math.round(metres / 10) * 10 })
+    : t('tripRoute.units.kilometres', { value: KILOMETRES.format(metres / 1000) });
+}
+
+/** « moins d’une minute », « 15 min », « 1 h 05 ». */
+export function formatDuration(t: Translate, seconds: number): string {
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 1) return t('tripRoute.units.lessThanMinute');
+  if (minutes < 60) return t('tripRoute.units.minutes', { value: minutes });
+  return t('tripRoute.units.hours', {
+    hours: Math.floor(minutes / 60),
+    minutes: String(minutes % 60).padStart(2, '0'),
+  });
+}
+
+/**
+ * Alternative textuelle du trajet, sous la carte et dans le résultat :
+ * « Trajet de 1,3 km, durée estimée 15 min, de (…) à (…). » Sans distance (api-back avant #142) :
+ * « Trajet de 42 points, de (…) à (…). »
+ */
+export function summarizeRoute(
+  t: Translate,
+  points: readonly ItineraryPoint[],
+  distanceM?: number,
+  durationS?: number,
+): string {
+  const ends = { from: formatPoint(points[0]), to: formatPoint(points[points.length - 1]) };
+  if (distanceM === undefined) {
+    return points.length > 1
+      ? t('tripRoute.summary.points', { count: points.length, ...ends })
+      : t('tripRoute.summary.onePoint', ends);
+  }
+  const distance = formatDistance(t, distanceM);
+  return durationS === undefined
+    ? t('tripRoute.summary.distance', { distance, ...ends })
+    : t('tripRoute.summary.distanceDuration', {
+        distance,
+        duration: formatDuration(t, durationS),
+        ...ends,
+      });
 }
 
 /** Référence d'erreur montrée au support : les 8 premiers caractères suffisent à la retrouver dans les journaux. */
@@ -78,13 +129,24 @@ export function notBlank(control: AbstractControl<string>): ValidationErrors | n
 }
 
 @Component({
-  imports: [ReactiveFormsModule, RouterLink, TextField, Button, Alert],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    TextField,
+    Button,
+    Alert,
+    RouteMap,
+    MyPosition,
+    TranslatePipe,
+  ],
   selector: 'app-trip-entry',
   styleUrl: './trip-entry.css',
   templateUrl: './trip-entry.html',
 })
 export class TripEntry {
   private readonly itinerary = inject(ITINERARY_SERVICE);
+  private readonly translate = inject(TranslateService);
+  private readonly t: Translate = (key, params) => this.translate.instant(key, params);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly mobilityProfile = inject(MobilityProfileService).profile;
@@ -105,6 +167,16 @@ export class TripEntry {
   });
 
   protected readonly state = signal<TripEntryState>({ status: 'idle' });
+  /** Dernière position donnée par « Utiliser ma position » (#13). */
+  protected readonly located = signal<DevicePosition | null>(null);
+  private readonly originValue = toSignal(this.form.controls.origin.valueChanges, {
+    initialValue: '',
+  });
+  /** Le départ est encore la position de l'appareil (pas modifié à la main depuis). */
+  protected readonly positionUsed = computed(() => {
+    const position = this.located();
+    return position !== null && this.originValue() === toLatLng(position);
+  });
   private readonly submitted = signal(false);
 
   protected readonly loading = computed(() => this.state().status === 'loading');
@@ -115,7 +187,14 @@ export class TripEntry {
   });
   protected readonly summary = computed(() => {
     const state = this.state();
-    return state.status === 'success' ? summarizeRoute(state.points) : '';
+    return state.status === 'success'
+      ? summarizeRoute(this.t, state.points, state.distanceM, state.durationS)
+      : '';
+  });
+  /** Tracé affiché sur la carte : vide hors succès (la carte reste centrée sur Nantes). */
+  protected readonly routePoints = computed(() => {
+    const state = this.state();
+    return state.status === 'success' ? state.points : [];
   });
   /**
    * Texte lu par les lecteurs d'écran (zone `aria-live` polie) : chargement et copie de la
@@ -163,6 +242,8 @@ export class TripEntry {
           ? {
               status: 'success',
               points: result.points,
+              distanceM: result.distanceM,
+              durationS: result.durationS,
               sessionExpired: result.sessionExpired === true,
             }
           : { status: 'empty' },
@@ -209,13 +290,20 @@ export class TripEntry {
     );
   }
 
+  /** « Utiliser ma position » : le départ devient la position de l'appareil, en « lat,lng ». */
+  protected useMyPosition(position: DevicePosition): void {
+    this.located.set(position);
+    this.form.controls.origin.setValue(toLatLng(position));
+    this.form.controls.origin.markAsDirty();
+  }
+
   /** « Modifier la recherche » : ramène le focus sur le départ. */
   protected editSearch(): void {
     this.state.set({ status: 'idle' });
     this.focusField('origin');
   }
 
-  private focusField(field: Field): void {
+  protected focusField(field: Field): void {
     const index = field === 'origin' ? 0 : 1;
     // Après le rendu : le champ passe à l'état erreur, le focus fait annoncer son message.
     setTimeout(() => {

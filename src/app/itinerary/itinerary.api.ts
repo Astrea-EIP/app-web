@@ -17,9 +17,15 @@ export interface ItineraryApiRequest extends Omit<
   end: string;
 }
 
-/** `ItineraryResponse` d'api-back : les points du trajet, dans l'ordre, du départ à l'arrivée. */
+/**
+ * `ItineraryResponse` d'api-back : les points du trajet, dans l'ordre, du départ à l'arrivée.
+ * `distance` (mètres) et `duration` (secondes) sont ajoutés par api-back#142 : facultatifs ici,
+ * pour rester compatibles avec les versions d'api-back qui ne les renvoient pas.
+ */
 export interface ItineraryApiResponse {
   points: { lat: number; lng: number }[];
+  distance?: number;
+  duration?: number;
 }
 
 /** Corps de `POST /v0/itinerary` : départ, arrivée et champs du profil choisi. */
@@ -40,11 +46,23 @@ function isPoint(value: unknown): value is ItineraryPoint {
   return typeof lat === 'number' && typeof lng === 'number';
 }
 
-/** Réponse `201` → résultat de l'app. Lève une erreur si le corps ne suit pas le contrat. */
+function isMeasure(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+}
+
+/**
+ * Réponse `201` → résultat de l'app. Lève une erreur si les points ne suivent pas le contrat.
+ * Une distance ou une durée absente ou invalide est simplement ignorée.
+ */
 export function toItineraryResult(body: unknown): ItineraryResult {
-  const points = (body as Partial<ItineraryApiResponse> | null)?.points;
+  const response = body as Partial<ItineraryApiResponse> | null;
+  const points = response?.points;
   if (!Array.isArray(points) || !points.every(isPoint)) {
     throw new Error('Réponse de POST /v0/itinerary hors contrat : points attendus.');
   }
-  return { points: points.map(({ lat, lng }) => ({ lat, lng })) };
+  return {
+    points: points.map(({ lat, lng }) => ({ lat, lng })),
+    ...(isMeasure(response?.distance) ? { distanceM: response.distance } : {}),
+    ...(isMeasure(response?.duration) ? { durationS: response.duration } : {}),
+  };
 }

@@ -85,6 +85,16 @@ describe('toItineraryResult', () => {
     });
   });
 
+  it('keeps the distance and duration when the API returns them (api-back#142)', () => {
+    expect(
+      toItineraryResult({ points: [{ lat: 1, lng: 2 }], distance: 1250.4, duration: 900 }),
+    ).toEqual({ points: [{ lat: 1, lng: 2 }], distanceM: 1250.4, durationS: 900 });
+  });
+
+  it('ignores a missing or invalid distance or duration', () => {
+    expect(toItineraryResult({ points: [], distance: '12', duration: -1 })).toEqual({ points: [] });
+  });
+
   it('accepts an empty route', () => {
     expect(toItineraryResult({ points: [] })).toEqual({ points: [] });
   });
