@@ -4,7 +4,8 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 import { AccountError, AccountSession } from '../../auth/account.models';
 import { AccountService, UnavailableAccountService } from '../../auth/account.service';
 import { SessionService } from '../../auth/session.service';
-import { Auth } from './auth';
+import { FormControl } from '@angular/forms';
+import { Auth, PASSWORD_MAX_LENGTH, birthDateValidator } from './auth';
 
 describe('Auth', () => {
   let fixture: ComponentFixture<Auth>;
@@ -90,6 +91,15 @@ describe('Auth', () => {
       expect(errors()).toEqual([]);
     });
 
+    it('empties the password when switching, in both directions', () => {
+      type(field('Mot de passe'), 'secret');
+      switchTo('Créer un compte');
+      expect(field('Mot de passe').value).toBe('');
+      type(field('Mot de passe'), 'motdepasse1');
+      switchTo('Se connecter');
+      expect(field('Mot de passe').value).toBe('');
+    });
+
     it('does not offer a Google button', () => {
       expect(root.textContent).not.toContain('Google');
     });
@@ -102,10 +112,7 @@ describe('Auth', () => {
       submit();
       await fixture.whenStable();
       TestBed.inject(ApplicationRef).tick();
-      expect(errors()).toEqual([
-        'Saisissez votre adresse e-mail.',
-        'Saisissez votre mot de passe.',
-      ]);
+      expect(errors()).toEqual(['Indiquez votre adresse e-mail.', 'Indiquez votre mot de passe.']);
       expect(account.login).not.toHaveBeenCalled();
       expect(document.activeElement).toBe(field('Adresse e-mail'));
     });
@@ -115,7 +122,7 @@ describe('Auth', () => {
       type(email, 'camille@');
       expect(errors()).toEqual([]);
       blur(email);
-      expect(errors()[0]).toContain('semble invalide');
+      expect(errors()[0]).toContain('ne semble pas valide');
       expect(email.getAttribute('aria-invalid')).toBe('true');
     });
 
@@ -137,7 +144,9 @@ describe('Auth', () => {
       submit();
       const list = errors();
       expect(list).toHaveLength(5);
-      expect(list[0]).toBe('Saisissez votre nom.');
+      expect(list[0]).toBe('Indiquez votre nom.');
+      expect(list[2]).toBe('Choisissez un mot de passe.');
+      expect(list[3]).toBe('Indiquez votre date de naissance.');
       expect(list[4]).toContain('vous devez accepter');
       expect(account.register).not.toHaveBeenCalled();
     });
@@ -146,9 +155,9 @@ describe('Auth', () => {
       const password = field('Mot de passe');
       type(password, 'abc');
       blur(password);
-      expect(errors()[0]).toContain('trop faible');
+      expect(errors()[0]).toContain('au moins une lettre et un chiffre');
       type(password, 'abcdefgh');
-      expect(errors()[0]).toContain('trop faible');
+      expect(errors()[0]).toContain('au moins une lettre et un chiffre');
       type(password, 'abcdefg1');
       expect(errors()).toEqual([]);
     });
@@ -182,7 +191,22 @@ describe('Auth', () => {
       const date = field('Date de naissance');
       type(date, '2999-01-01');
       blur(date);
-      expect(errors()[0]).toContain('date de naissance valide');
+      expect(errors()[0]).toBe('La date de naissance doit être passée.');
+    });
+
+    it('asks for a year from 1900 when the date is too old', () => {
+      const date = field('Date de naissance');
+      type(date, '1850-01-01');
+      blur(date);
+      expect(errors()[0]).toBe('Indiquez une année à partir de 1900.');
+    });
+
+    it('tells a date that does not exist from one that is too old', () => {
+      const control = (value: string) => new FormControl(value);
+      expect(birthDateValidator(control('2023-02-30'))).toEqual({ birthDate: true });
+      expect(birthDateValidator(control('14/07/1990'))).toEqual({ birthDate: true });
+      expect(birthDateValidator(control('1899-12-31'))).toEqual({ birthDateTooOld: true });
+      expect(birthDateValidator(control('1900-01-01'))).toBeNull();
     });
 
     it('requires consent with an icon and text', () => {
@@ -210,6 +234,92 @@ describe('Auth', () => {
         password: 'secret',
       });
       expect(root.textContent).toContain('Vous êtes connecté');
+    });
+
+    it('empties the password after a successful login, without showing errors', () => {
+      account.login.mockReturnValue(of({ accessToken: 't' } satisfies AccountSession));
+      fillLogin();
+      submit();
+      expect(field('Mot de passe').value).toBe('');
+      expect(errors()).toEqual([]);
+    });
+
+    it('empties the password after a successful registration, without showing errors', () => {
+      account.register.mockReturnValue(of({ accessToken: 't' }));
+      switchTo('Créer un compte');
+      fillRegister();
+      submit();
+      expect(field('Mot de passe').value).toBe('');
+      expect(errors()).toEqual([]);
+    });
+
+    it('keeps the password after a failed login so it can be corrected', () => {
+      account.login.mockReturnValue(throwError(() => new AccountError('invalid-credentials')));
+      fillLogin();
+      submit();
+      expect(field('Mot de passe').value).toBe('secret');
+    });
+
+    it('selects the whole kept password when the field is focused again after a failure', () => {
+      account.login.mockReturnValue(throwError(() => new AccountError('invalid-credentials')));
+      fillLogin();
+      submit();
+      const input = field('Mot de passe');
+      input.setSelectionRange(2, 2);
+      input.focus();
+      expect([input.selectionStart, input.selectionEnd]).toEqual([0, 'secret'.length]);
+    });
+
+    it('selects the kept password at once when the login was sent from that field', () => {
+      account.login.mockReturnValue(throwError(() => new AccountError('invalid-credentials')));
+      fillLogin();
+      const input = field('Mot de passe');
+      input.focus();
+      input.setSelectionRange(6, 6);
+      submit();
+      expect(document.activeElement).toBe(input);
+      expect([input.selectionStart, input.selectionEnd]).toEqual([0, 'secret'.length]);
+    });
+
+    it('forgets a click outside the fields before a keyboard focus', () => {
+      account.login.mockReturnValue(throwError(() => new AccountError('invalid-credentials')));
+      fillLogin();
+      submit();
+      const form = $('form');
+      form.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      form.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+      const input = field('Mot de passe');
+      input.focus();
+      const mouseup = new MouseEvent('mouseup', { bubbles: true, cancelable: true });
+      input.dispatchEvent(mouseup);
+      expect(mouseup.defaultPrevented).toBe(false);
+    });
+
+    it('lists the password rule with the real maximum length', () => {
+      switchTo('Créer un compte');
+      expect(root.textContent).toContain(
+        `8 à ${PASSWORD_MAX_LENGTH} caractères, avec au moins une lettre et un chiffre.`,
+      );
+    });
+
+    it('stops selecting the password once it has been retyped', () => {
+      account.login.mockReturnValue(throwError(() => new AccountError('invalid-credentials')));
+      fillLogin();
+      submit();
+      const input = field('Mot de passe');
+      type(input, 'nouveau');
+      field('Adresse e-mail').focus();
+      input.setSelectionRange(2, 2);
+      input.focus();
+      expect([input.selectionStart, input.selectionEnd]).toEqual([2, 2]);
+    });
+
+    it('does not select the password on focus before any failure', () => {
+      fillLogin();
+      const input = field('Mot de passe');
+      input.setSelectionRange(2, 2);
+      input.focus();
+      expect([input.selectionStart, input.selectionEnd]).toEqual([2, 2]);
     });
 
     it('keeps the token in the session after a login', () => {
@@ -270,7 +380,7 @@ describe('Auth', () => {
       submit();
       const alert = $('app-alert');
       expect(alert.getAttribute('role')).toBe('alert');
-      expect(alert.textContent).toContain('pas reconnu cette adresse e-mail');
+      expect(alert.textContent).toContain('E-mail ou mot de passe incorrect');
     });
 
     it('maps an unknown failure to a generic message', () => {

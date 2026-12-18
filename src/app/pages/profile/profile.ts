@@ -61,10 +61,12 @@ const PROFILE_ICONS: Record<string, OptionIcon> = {
   'visually-impaired': 'eye',
 };
 
-export const MODEL_REQUIRED_MESSAGE =
-  'Choisissez un modèle de fauteuil pour calculer un itinéraire adapté.';
+export const MODEL_REQUIRED_MESSAGE = 'Choisissez un modèle ou « Autre modèle ».';
+export const MODEL_NAME_REQUIRED_MESSAGE = 'Indiquez le nom de votre fauteuil.';
 export const PROFILE_REQUIRED_MESSAGE = 'Choisissez votre profil de mobilité pour continuer.';
-export const WIDTH_MESSAGE = `Indiquez une largeur en mètres, entre ${WHEELCHAIR_WIDTH_MIN_M} et ${WHEELCHAIR_WIDTH_MAX_M} (par exemple 0,65).`;
+export const WIDTH_REQUIRED_MESSAGE = 'Indiquez la largeur de votre fauteuil.';
+export const WIDTH_NOT_A_NUMBER_MESSAGE = 'Utilisez un nombre, par exemple 0,70.';
+export const WIDTH_MESSAGE = `Indiquez une largeur entre ${formatWidthInput(WHEELCHAIR_WIDTH_MIN_M, 2)} et ${formatWidthInput(WHEELCHAIR_WIDTH_MAX_M)} m.`;
 export const SESSION_EXPIRED_MESSAGE =
   'Votre session a expiré. Reconnectez-vous pour enregistrer votre profil sur votre compte.';
 export const REMOTE_SAVE_FAILED_MESSAGE =
@@ -231,9 +233,7 @@ export class Profile {
   protected readonly widthError = computed(() => {
     this.formEvents();
     const touched = this.widthText.touched || this.submitted();
-    return this.manualEntry() && touched && parseWidth(this.widthValue()) === null
-      ? WIDTH_MESSAGE
-      : null;
+    return this.manualEntry() && touched ? widthMessage(this.widthValue()) : null;
   });
 
   protected readonly profileError = computed(() => {
@@ -252,7 +252,9 @@ export class Profile {
     }
     return control.errors['maxlength']
       ? `Le modèle ne peut pas dépasser ${WHEELCHAIR_MODEL_MAX_LENGTH} caractères.`
-      : MODEL_REQUIRED_MESSAGE;
+      : this.manualEntry()
+        ? MODEL_NAME_REQUIRED_MESSAGE
+        : MODEL_REQUIRED_MESSAGE;
   });
 
   protected readonly consentError = computed(() =>
@@ -494,16 +496,27 @@ function withdrawalErrorMessage(kind: string | undefined): string {
     : REMOTE_WITHDRAWAL_FAILED_MESSAGE;
 }
 
-/** Largeur en mètres saisie par l'utilisateur ('0,65' ou '0.65') ; null si absente ou hors des bornes de l'API. */
-export function parseWidth(text: string): number | null {
+/** Nombre saisi ('0,65' ou '0.65'), en mètres, sans contrôle des bornes ; null si ce n'est pas un nombre. */
+function readWidthNumber(text: string): number | null {
   const normalized = text.trim().replace(',', '.');
-  if (!/^\d+(\.\d+)?$/.test(normalized)) {
-    return null;
-  }
-  const value = Number(normalized);
-  return value >= WHEELCHAIR_WIDTH_MIN_M && value <= WHEELCHAIR_WIDTH_MAX_M ? value : null;
+  return /^\d+(\.\d+)?$/.test(normalized) ? Number(normalized) : null;
 }
 
-function formatWidthInput(widthM: number): string {
-  return String(widthM).replace('.', ',');
+/** Largeur en mètres saisie par l'utilisateur ('0,65' ou '0.65') ; null si absente ou hors des bornes de l'API. */
+export function parseWidth(text: string): number | null {
+  const value = readWidthNumber(text);
+  return value !== null && value >= WHEELCHAIR_WIDTH_MIN_M && value <= WHEELCHAIR_WIDTH_MAX_M
+    ? value
+    : null;
+}
+
+/** Message d'erreur de la largeur saisie, ou null si elle est valide. */
+export function widthMessage(text: string): string | null {
+  if (text.trim() === '') return WIDTH_REQUIRED_MESSAGE;
+  if (readWidthNumber(text) === null) return WIDTH_NOT_A_NUMBER_MESSAGE;
+  return parseWidth(text) === null ? WIDTH_MESSAGE : null;
+}
+
+function formatWidthInput(widthM: number, decimals?: number): string {
+  return (decimals === undefined ? String(widthM) : widthM.toFixed(decimals)).replace('.', ',');
 }
