@@ -1,9 +1,20 @@
 {
   "nav": {
     "auth": "Sign in",
-    "profile": "Profile",
-    "tripEntry": "Trip entry",
+    "profile": "Mobility profile",
+    "profileShort": "Profile",
+    "tripEntry": "Route",
     "map": "Map",
-    "history": "History"
+    "history": "History",
+    "main": "Main navigation",
+    "home": "(home)",
+    "signIn": "Sign in",
+    "skipToContent": "Skip to main content"
+  },
+  "account": {
+    "menuLabel": "(account menu)",
+    "fallbackName": "My account",
+    "mobilityProfile": "My mobility profile",
+    "signOut": "Sign out"
   }
 }

@@ -19,3 +19,11 @@ h5,
 h6 {
   font-family: var(--font-family-heading);
 }
+
+/* Petit écran : la barre de navigation du bas est fixe. Le navigateur garde l'élément qui reçoit
+   le focus au-dessus d'elle (WCAG 2.4.11), avec une marge. Même seuil que layout.css. */
+@media (max-width: 767.98px) {
+  html {
+    scroll-padding-bottom: calc(80px + env(safe-area-inset-bottom));
+  }
+}

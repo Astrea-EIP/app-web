@@ -1,13 +1,135 @@
+<a class="skip-link" href="#contenu" (click)="$event.preventDefault(); skipToContent()">
+  {{ 'nav.skipToContent' | translate }}
+</a>
+
 <header class="app-header">
-  <h1>Astrea</h1>
+  <a class="brand" routerLink="/trip-entry">
+    <img class="brand__logo" src="brand/astrea-logo.svg" alt="" width="32" height="32" />
+    <span class="brand__name">Astrea</span>
+    <span class="visually-hidden">{{ 'nav.home' | translate }}</span>
+  </a>
+
+  <nav class="top-nav" [attr.aria-label]="'nav.main' | translate">
+    <ul class="top-nav__list">
+      @for (link of navLinks; track link.path) {
+        <li>
+          <a
+            class="top-nav__link"
+            [routerLink]="link.path"
+            routerLinkActive="top-nav__link--active"
+            ariaCurrentWhenActive="page"
+            >{{ link.labelKey | translate }}</a
+          >
+        </li>
+      }
+    </ul>
+  </nav>
+
+  <div class="account" #accountArea>
+    @if (signedIn()) {
+      <button
+        #accountButton
+        class="account__button"
+        type="button"
+        aria-haspopup="true"
+        aria-controls="account-menu"
+        [attr.aria-expanded]="menuOpen()"
+        (click)="toggleMenu()"
+      >
+        <span class="account__avatar" aria-hidden="true">{{ initials() }}</span>
+        <span class="account__name">{{
+          user()?.name ?? ('account.fallbackName' | translate)
+        }}</span>
+        <span class="visually-hidden">{{ 'account.menuLabel' | translate }}</span>
+        <svg
+          class="account__chevron"
+          viewBox="0 0 16 16"
+          width="16"
+          height="16"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" />
+        </svg>
+      </button>
+      @if (menuOpen()) {
+        <ul id="account-menu" class="account__menu">
+          <li>
+            <a class="account__item" routerLink="/profile">{{
+              'account.mobilityProfile' | translate
+            }}</a>
+          </li>
+          <li>
+            <button class="account__item" type="button" (click)="signOut()">
+              {{ 'account.signOut' | translate }}
+            </button>
+          </li>
+        </ul>
+      }
+    } @else {
+      <a class="account__sign-in" routerLink="/auth">{{ 'nav.signIn' | translate }}</a>
+    }
+  </div>
 </header>
 
-<nav class="app-nav">
-  @for (link of navLinks; track link.path) {
-    <a [routerLink]="link.path" routerLinkActive="active">{{ link.labelKey | translate }}</a>
-  }
-</nav>
-
-<main class="app-content">
+<main id="contenu" class="app-content" tabindex="-1">
   <router-outlet />
 </main>
+
+<nav class="bottom-nav" [attr.aria-label]="'nav.main' | translate">
+  <ul class="bottom-nav__list">
+    @for (link of navLinks; track link.path) {
+      <li>
+        <a
+          class="bottom-nav__link"
+          [routerLink]="link.path"
+          routerLinkActive="bottom-nav__link--active"
+          ariaCurrentWhenActive="page"
+        >
+          <span class="bottom-nav__icon" aria-hidden="true">
+            @switch (link.icon) {
+              @case ('route') {
+                <svg viewBox="0 0 24 24" width="24" height="24" focusable="false">
+                  <path
+                    d="M12 2.6 21.4 12 12 21.4 2.6 12Z"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linejoin="round"
+                  />
+                  <path
+                    d="M9 14v-2.5a1 1 0 0 1 1-1h4.5M13 8.5l2 2-2 2"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              }
+              @case ('history') {
+                <svg viewBox="0 0 24 24" width="24" height="24" focusable="false">
+                  <path
+                    d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4M12 8v4l3 2"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              }
+              @default {
+                <svg viewBox="0 0 24 24" width="24" height="24" focusable="false">
+                  <circle cx="12" cy="8" r="4" fill="currentColor" />
+                  <path d="M4 21a8 8 0 0 1 16 0Z" fill="currentColor" />
+                </svg>
+              }
+            }
+          </span>
+          <span class="bottom-nav__label">{{ link.shortLabelKey | translate }}</span>
+        </a>
+      </li>
+    }
+  </ul>
+</nav>

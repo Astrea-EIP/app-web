@@ -1,9 +1,20 @@
 {
   "nav": {
-    "auth": "Authentification",
-    "profile": "Profil",
-    "tripEntry": "Saisie de trajet",
+    "auth": "Se connecter",
+    "profile": "Profil de mobilité",
+    "profileShort": "Profil",
+    "tripEntry": "Itinéraire",
     "map": "Carte",
-    "history": "Historique"
+    "history": "Historique",
+    "main": "Navigation principale",
+    "home": "(accueil)",
+    "signIn": "Se connecter",
+    "skipToContent": "Aller au contenu principal"
+  },
+  "account": {
+    "menuLabel": "(menu du compte)",
+    "fallbackName": "Mon compte",
+    "mobilityProfile": "Mon profil de mobilité",
+    "signOut": "Se déconnecter"
   }
 }

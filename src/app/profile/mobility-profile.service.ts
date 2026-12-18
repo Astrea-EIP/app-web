@@ -144,6 +144,18 @@ export class MobilityProfileService {
     );
   }
 
+  /**
+   * Déconnexion : oublie le profil gardé dans l'onglet, sans rien supprimer sur le compte.
+   * Une réponse de l'API encore en route pour l'ancienne session est ignorée.
+   */
+  forgetLocal(): void {
+    this.withdrawals++;
+    this.store.clear();
+    this.current.set(null);
+    this.accountCopyLeft = false;
+    this.failedDeletion.set(null);
+  }
+
   /** Charge le profil du compte (et le catalogue pour en afficher les libellés). 404 : pas encore de profil. */
   private loadRemote(token: string): void {
     const withdrawals = this.withdrawals;

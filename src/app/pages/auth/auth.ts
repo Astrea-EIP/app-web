@@ -15,6 +15,7 @@ import {
   ValidationErrors,
   Validators,
 } from '@angular/forms';
+import { Router } from '@angular/router';
 import { AccountError, AccountSession } from '../../auth/account.models';
 import { AccountService } from '../../auth/account.service';
 import { SessionService } from '../../auth/session.service';
@@ -33,6 +34,10 @@ type Status = 'idle' | 'loading' | 'success' | 'error';
 export const NAME_MAX_LENGTH = 80;
 export const EMAIL_MAX_LENGTH = 254;
 export const PASSWORD_MAX_LENGTH = 128;
+
+/** Destinations après une connexion ou une création de compte réussie (#100). */
+export const AFTER_LOGIN = '/trip-entry';
+export const AFTER_REGISTER = '/profile';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -72,6 +77,7 @@ export function birthDateValidator(control: AbstractControl): ValidationErrors |
 export class Auth {
   private readonly account = inject(AccountService);
   private readonly session = inject(SessionService);
+  private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
@@ -195,9 +201,8 @@ export class Auth {
       next: (account: AccountSession) => {
         this.session.start(account.accessToken);
         this.status.set('success');
-        this.info.set(
-          this.mode() === 'login' ? 'Vous êtes connecté·e.' : 'Votre compte a bien été créé.',
-        );
+        // Création de compte : on continue par le profil de mobilité. Connexion : saisie du trajet.
+        void this.router.navigate([this.mode() === 'login' ? AFTER_LOGIN : AFTER_REGISTER]);
       },
       error: (err: unknown) => {
         this.status.set('error');

@@ -1,5 +1,6 @@
 import { ApplicationRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { AccountError, AccountSession } from '../../auth/account.models';
 import { AccountService, UnavailableAccountService } from '../../auth/account.service';
@@ -9,14 +10,19 @@ import { Auth } from './auth';
 describe('Auth', () => {
   let fixture: ComponentFixture<Auth>;
   let root: HTMLElement;
+  let navigate: ReturnType<typeof vi.spyOn>;
   let account: { login: ReturnType<typeof vi.fn>; register: ReturnType<typeof vi.fn> };
 
   async function setup(useReal = false) {
     account = { login: vi.fn(), register: vi.fn() };
     await TestBed.configureTestingModule({
       imports: [Auth],
-      providers: useReal ? [] : [{ provide: AccountService, useValue: account }],
+      providers: [
+        provideRouter([]),
+        ...(useReal ? [] : [{ provide: AccountService, useValue: account }]),
+      ],
     }).compileComponents();
+    navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     fixture = TestBed.createComponent(Auth);
     root = fixture.nativeElement;
     fixture.detectChanges();
@@ -201,7 +207,7 @@ describe('Auth', () => {
   describe('submission', () => {
     beforeEach(() => setup());
 
-    it('calls login with the form values and shows success', () => {
+    it('calls login with the form values and goes to the trip entry', () => {
       account.login.mockReturnValue(of({ accessToken: 't' } satisfies AccountSession));
       fillLogin();
       submit();
@@ -209,7 +215,22 @@ describe('Auth', () => {
         email: 'camille@exemple.fr',
         password: 'secret',
       });
-      expect(root.textContent).toContain('Vous êtes connecté');
+      expect(navigate).toHaveBeenCalledWith(['/trip-entry']);
+    });
+
+    it('goes to the mobility profile after a registration', () => {
+      account.register.mockReturnValue(of({ accessToken: 't' }));
+      switchTo('Créer un compte');
+      fillRegister();
+      submit();
+      expect(navigate).toHaveBeenCalledWith(['/profile']);
+    });
+
+    it('stays on the page when the login fails', () => {
+      account.login.mockReturnValue(throwError(() => new AccountError('invalid-credentials')));
+      fillLogin();
+      submit();
+      expect(navigate).not.toHaveBeenCalled();
     });
 
     it('keeps the token in the session after a login', () => {
