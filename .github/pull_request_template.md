@@ -18,6 +18,7 @@ Closes #
 - [ ] `pnpm type-check`
 - [ ] `pnpm test --watch=false`
 - [ ] `pnpm build`
+- [ ] `pnpm a11y`
 
 ## Documentation impact
 

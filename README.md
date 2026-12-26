@@ -35,7 +35,21 @@ pnpm lint
 pnpm type-check
 pnpm test --watch=false
 pnpm build
+pnpm a11y
 ```
+
+`pnpm lint` checks formatting (Prettier) and the accessibility rules of the
+Angular templates (ESLint). `pnpm a11y` opens every page in a real browser and
+checks it against WCAG 2.2 AA with axe: contrast, target size, labels, etc. It
+needs a browser, to install once:
+
+```bash
+pnpm exec playwright install chromium
+```
+
+Automated checks only find part of the accessibility problems: a keyboard and
+screen reader pass is still needed. A new page must be added to
+`e2e/a11y.spec.ts`.
 
 ### API environments
 
