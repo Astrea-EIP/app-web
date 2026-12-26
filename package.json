@@ -10,7 +10,7 @@
     "lint": "prettier --check . && eslint src",
     "a11y": "playwright test",
     "format": "prettier --write .",
-    "type-check": "tsc --noEmit"
+    "type-check": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.spec.json"
   },
   "private": true,
   "packageManager": "pnpm@10.27.0",
