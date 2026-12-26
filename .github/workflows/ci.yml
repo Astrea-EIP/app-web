@@ -1,8 +1,8 @@
 name: CI - app-web
 
 on:
+  # Sans filtre de branche : les PR empilées (vers une autre branche que main) sont aussi testées.
   pull_request:
-    branches: [main]
   push:
     branches: [main]
 
